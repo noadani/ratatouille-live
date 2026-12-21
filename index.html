@@ -282,6 +282,8 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
       <button id="fs" type="button">מסך מלא למקרן (F)</button>
       <button id="mode" type="button">בהיר / כהה (L)</button>
       <label class="hint" for="pace">מהירות הדגמה</label>
+      <label class="hint" for="recipe">מתכון</label>
+      <select id="recipe"><option value="choc">כדורי שוקולד</option><option value="salad">סלט ולחמניות</option></select>
       <select id="pace"><option value="1">זמן אמיתי</option><option value="10">פי 10</option><option value="30">פי 30</option></select>
       <button id="reset" type="button">להתחיל מחדש</button>
     </div>
@@ -374,8 +376,8 @@ window.claude = { use: async (n) => n === 'sample' ? sample : n === 'dictation' 
 <script>
 {
 /* ================= recipe ================= */
-const RECIPE = {
-  name: 'סלט ירקות ולחמניות', name_en: 'Israeli vegetable salad and bread rolls',
+const SALAD = {
+  name: 'סלט ירקות ולחמניות', chips: ['רטטוי, הבצק תפח?', 'במה להחליף ביצה?'], end: 'בתיאבון', name_en: 'Israeli vegetable salad and bread rolls',
   dishes: [{ id: 'rolls', name: 'לחמניות', icon: 'rolls' }, { id: 'salad', name: 'סלט ירקות', icon: 'salad' }],
   steps: [
     { id: 'r1', dish: 'rolls', active: true, minutes: 3, deps: [], title: 'ממיסים שמרים', sub: 'כף שמרים וכף סוכר בכוס מים פושרים, ומערבבים', art: 'bowl',
@@ -418,6 +420,57 @@ const RECIPE = {
       en: 'Dress the salad with 2 tablespoons of olive oil, half a lemon and a pinch of salt, and toss.', camera: { done: 'Oil and lemon have been poured over the salad bowl and the salad has been tossed.' } },
   ],
 };
+const CHOC = {
+  name: 'כדורי שוקולד', name_en: 'Chocolate balls (no-bake, Israeli style: Petit Beurre biscuits, chocolate ganache, cocoa and coconut)',
+  chips: ['כמה קוקוס לשים?', 'אפשר בלי חמאה?', 'כמה זמן במיקרו?'], end: 'נשמר במקרר עד 6 ימים בקופסה אטומה',
+  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'ganache', name: 'גנאש', icon: 'choc' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  steps: [
+    { id: 'c1', dish: 'base', active: true, minutes: 3, deps: [], title: 'טוחנים את הפתי בר', sub: '2 שרוולים במעבד מזון, בעדינות, ולא עד שזה הופך לחול', art: 'cookie',
+      en: 'Grind 2 sleeves of Petit Beurre biscuits gently in a food processor into coarse crumbs (not into fine sand), then move them to a large bowl.',
+      camera: { done: 'The biscuits are ground into crumbs (small bits are fine) and sit in a large bowl or in the food processor bowl, with no whole biscuits left.',
+        mistakes: ['The biscuits were ground for too long into a fine, sandy powder with no texture at all (technique error: it should be coarse crumbs).'] } },
+    { id: 'c2', dish: 'ganache', active: true, minutes: 2, deps: [], title: 'שוברים שוקולד לקערה קטנה', sub: '100 גרם שוקולד חלב, 100 גרם מריר, 30 גרם חמאה וחבילת שמנת מתוקה', art: 'choc',
+      en: 'In a small microwave-safe bowl, break 100 g milk chocolate and 100 g dark chocolate, and add 30 g butter and one pack of whipping cream.',
+      camera: { done: 'A small bowl holds broken chocolate pieces together with cream (white liquid) and a piece of butter.',
+        mistakes: ['Only one kind of chocolate is used, or a whole large amount of butter (far more than 30 g, e.g. a whole 200 g block) goes into the bowl (measurement error).'],
+        missing: { what: 'butter: the bowl has chocolate and cream but no piece of butter, and no butter wrapper or butter block is near the bowl',
+          title: 'עוד לא הוספתם חמאה', sub: '30 גרם חמאה לקערה, לפני המיקרו', seen: 'המצלמה רואה שוקולד ושמנת בקערה, בלי חמאה', voice: 'הוספתי', short: 'חסרה חמאה' },
+        hazards: ['microwave_metal'] } },
+    { id: 'c3', dish: 'ganache', active: true, minutes: 3, deps: ['c2'], title: 'ממיסים במיקרו', sub: 'פעימות של 30 שניות, ומערבבים בין פעימה לפעימה, עד שהגנאש חלק', art: 'microwave',
+      en: 'Melt in the microwave in 30-second pulses, stirring between pulses, until a smooth ganache forms.',
+      camera: { done: 'The bowl holds a smooth, glossy, fully melted chocolate ganache with no visible lumps of chocolate.',
+        mistakes: ['The chocolate looks burnt, grainy, dry or separated (oily), which happens when it is heated too long without stirring (temperature error).',
+          'Many unmelted chocolate chunks remain but the person stops and moves on (timing error).'],
+        hazards: ['microwave_metal'] } },
+    { id: 'c4', dish: 'base', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
+      en: 'Pour the ganache over the ground biscuits in the large bowl.',
+      camera: { done: 'Dark chocolate ganache has been poured over the biscuit crumbs in the large bowl.' } },
+    { id: 'c5', dish: 'balls', active: true, minutes: 1, deps: [], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
+      en: 'In a cup, stir half a cup of hot water with one heaped tablespoon of cocoa (chocolate drink) powder.',
+      camera: { done: 'A glass or cup holds brown cocoa liquid that has been stirred.',
+        mistakes: ['A full cup or more of water is used instead of half a cup, which will make the mixture too wet (measurement error).'] } },
+    { id: 'c6', dish: 'balls', active: true, minutes: 1, deps: ['c4', 'c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
+      en: 'Pour the cocoa water over the mixture and stir lightly.',
+      camera: { done: 'The cocoa liquid has been poured onto the biscuit and ganache mixture and lightly mixed in.' } },
+    { id: 'c7', dish: 'balls', active: true, minutes: 3, deps: ['c6'], title: 'מוסיפים ¾ מהקוקוס', sub: 'בערך 75 גרם, ומשאירים רבע בצד לציפוי. מערבבים עד עיסה אחידה', art: 'mix',
+      en: 'Add three quarters of the coconut package (about 75 g, keep a quarter aside for topping) and mix thoroughly into a uniform mass.',
+      camera: { done: 'The mixture is a uniform brown mass with the coconut mixed in, and some coconut is left aside in its package or a small bowl.',
+        mistakes: ['The whole coconut package is emptied into the mixture and nothing is kept aside for the topping (measurement error: only three quarters should go in).',
+          'Dry patches of biscuit or streaks of coconut remain, the mass is not uniform yet (technique error).'] } },
+    { id: 'c8', dish: 'balls', active: true, minutes: 10, deps: ['c7'], title: 'מכדררים כדורים', sub: 'בגודל שאתם רוצים, ומניחים על מגש', art: 'balls',
+      en: 'Roll balls of the desired size and place them on a tray.',
+      camera: { done: 'A tray or plate holds rows of rolled chocolate balls and the bowl is empty or almost empty.',
+        mistakes: ['The balls are very different sizes, some tiny and some huge (technique error).'] } },
+    { id: 'c9', dish: 'balls', active: true, minutes: 1, deps: ['c8'], title: 'מפזרים את הקוקוס הנותר', sub: 'את הרבע ששמרתם, מעל הכדורים', art: 'sprinkle',
+      en: 'Sprinkle the remaining coconut over the balls.',
+      camera: { done: 'The chocolate balls on the tray are sprinkled with white coconut on top.' } },
+    { id: 'c10', dish: 'balls', active: false, minutes: 120, deps: ['c9'], title: 'במקרר', status: 'מתקשים במקרר', timer: 'מקרר', art: 'fridge',
+      en: 'Refrigerate for at least two hours.' },
+  ],
+};
+let recipeId = 'choc';
+try { recipeId = localStorage.getItem('rt-recipe') === 'salad' ? 'salad' : 'choc'; } catch (e) {}
+const RECIPE = recipeId === 'salad' ? SALAD : CHOC;
 const STEPS = Object.fromEntries(RECIPE.steps.map((s) => [s.id, s]));
 const ORDER = RECIPE.steps.map((s) => s.id);
 const DISHES = Object.fromEntries(RECIPE.dishes.map((d) => [d.id, d]));
@@ -427,6 +480,8 @@ const HAZARDS = {
     badge: 'בטיחות', h: 'אצבעות מול הלהב', sub: 'קפלו את קצות האצבעות פנימה, כמו כפה', foot: 'ככה הלהב נשען על פרקי האצבעות ולא חותך אותן', art: 'knife' },
   knife_edge: { en: 'A knife lies with its handle or blade sticking out past the edge of the counter.',
     badge: 'בטיחות', h: 'הסכין בולטת מהשיש', sub: 'הזיזו אותה פנימה, הלהב לכיוון הקיר', foot: 'ככה היא לא תיפול ולא תפגע באף אחד', art: 'knife' },
+  microwave_metal: { en: 'A metal bowl, a metal spoon or aluminium foil is going into, or is inside, the microwave.',
+    badge: 'בטיחות', h: 'מתכת במיקרו', sub: 'הוציאו את הכף או את הקערה מהמתכת', foot: 'מתכת במיקרוגל יכולה לייצר ניצוצות ולהזיק למכשיר', art: 'microwave' },
   hot_no_mitt: { en: 'A hot baking tray or oven rack is being touched with a bare hand, without an oven mitt or towel.',
     badge: 'זהירות, חם', h: 'תבנית חמה ביד חשופה', sub: 'עצרו. קחו כפפת תנור או מגבת יבשה', foot: 'התבנית ב־200 מעלות, כוויה קורית בשנייה', art: 'oven' },
   smoke: { en: 'Visible smoke rising from a pan, pot or the oven.',
@@ -469,6 +524,15 @@ const ICONS = {
   knife: '<path d="M8 42L40 10c8 8 8 18 0 26L30 46z"/><path d="M30 46L18 58a4 4 0 0 1-6 0l-4-4a4 4 0 0 1 0-6l4-4"/>',
   tomato: '<circle cx="32" cy="38" r="20"/><path d="M22 18c4 5 16 5 20 0M32 18V8"/>',
   salad: '<path d="M6 32h52c0 13-12 22-26 22S6 45 6 32z"/><path d="M14 32c0-8 6-12 12-10 2-6 10-8 14-2 6-2 12 4 10 12"/><path d="M22 58h20"/>',
+  cookie: '<rect x="10" y="16" width="44" height="32" rx="4"/><path d="M18 24h0M26 24h0M34 24h0M42 24h0M18 40h0M26 40h0M34 40h0M42 40h0M22 32h20"/>',
+  choc: '<rect x="14" y="8" width="36" height="48" rx="3"/><path d="M14 24h36M14 40h36M32 8v48"/>',
+  microwave: '<rect x="6" y="12" width="52" height="40" rx="5"/><rect x="12" y="18" width="30" height="28" rx="3"/><path d="M50 20v2M50 28v2M50 40h0"/>',
+  pour: '<path d="M10 14l18 10-4 8-18-10z"/><path d="M24 30c4 4 4 10 2 14"/><path d="M12 46h40c0 8-8 12-20 12s-20-4-20-12z"/>',
+  cup: '<path d="M16 14h32l-4 40a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z"/><path d="M18 28h28"/><path d="M40 6L32 36"/>',
+  mix: '<path d="M8 30h48c0 13-11 22-24 22S8 43 8 30z"/><path d="M22 58h20"/><path d="M46 6L32 34"/><path d="M18 24c4 2 8-2 12 0s8 2 12 0"/>',
+  balls: '<circle cx="18" cy="34" r="8"/><circle cx="36" cy="34" r="8"/><circle cx="27" cy="20" r="8"/><path d="M4 48h56"/>',
+  sprinkle: '<circle cx="20" cy="44" r="9"/><circle cx="42" cy="44" r="9"/><path d="M24 8v4M32 12v4M40 8v4M28 22v4M36 22v4"/>',
+  fridge: '<rect x="14" y="6" width="36" height="52" rx="4"/><path d="M14 26h36M20 14v6M20 32v10"/>',
   bottle: '<path d="M27 6h10v8l4 8v30a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6V22l4-8z"/><path d="M23 32h18"/>',
   camera: '<path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/>',
 };
@@ -607,7 +671,7 @@ function browserSay(text) {
 let S;
 const fresh = () => ({ started: false, finished: false, done: {}, running: {}, userTimers: [], current: null, since: 0,
   alert: null, pop: null, toast: null, heard: null, mode: 'dark', pace: 1, seen: '', seenOk: null, suppress: {},
-  photoFor: 'step', log: [], qlog: [], t0: now() });
+  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId });
 let photo = null, photoAt = 0, riseRef = null;
 
 const dur = (s) => STEPS[s].minutes * 60 / (STEPS[s].active ? 1 : S.pace);
@@ -642,7 +706,7 @@ function advance(announce = true) {
   startPassives();
   if (ORDER.every((s) => s in S.done)) {
     S.current = null;
-    if (!S.finished) { S.finished = true; note('הכול מוכן'); say('הכול מוכן. בתיאבון!', 'attn'); }
+    if (!S.finished) { S.finished = true; note('הכול מוכן'); say(`הכול מוכן. ${RECIPE.end}.`, 'attn'); }
     return render();
   }
   const r = readyNow();
@@ -895,7 +959,7 @@ function applyCheck(sid, r, secs, live = false) {
   S.seenOk = !r.mistake;
   const flags = [];
   const hz = (r.hazards || []).filter((h) => HAZARDS[h] && !suppressed('hz:' + h));
-  $('shotRes').innerHTML = `<b>המצלמה רואה:</b> ${esc(S.seen)}<br>שלב הושלם: <b>${r.step_done ? 'כן' : 'עוד לא'}</b> · טעות: <b>${r.mistake ? esc(r.mistake_type) : 'אין'}</b>${hz.length ? ' · <b>סכנה</b>' : ''} · ביטחון ${Math.round(conf * 100)}% · ${secs.toFixed(1)} שנ׳`;
+  $('shotRes').innerHTML = `<b>המצלמה רואה:</b> ${esc(S.seen)}<br>שלב הושלם: <b>${r.step_done ? 'כן' : 'עוד לא'}</b> · טעות: <b>${r.mistake ? esc(({ technique: 'טכניקה', preparation: 'הכנה', measurement: 'כמות', temperature: 'חום', timing: 'זמן', missing: 'חסר משהו' })[r.mistake_type] || r.mistake_type) : 'אין'}</b>${hz.length ? ' · <b>סכנה</b>' : ''} · ביטחון ${Math.round(conf * 100)}% · ${secs.toFixed(1)} שנ׳`;
   note(`המצלמה: ${S.seen}${r.step_done ? ' · השלב הושלם' : ''}${r.mistake ? ' · ' + r.mistake_type : ''}`);
   const need = live ? 2 : 1;
   for (const h of Object.keys(streak.hz)) if (!hz.includes(h)) streak.hz[h] = 0;
@@ -1061,7 +1125,7 @@ function view() {
   const label = (s) => !cur || STEPS[s].dish === cur.dish ? STEPS[s].title : `${DISHES[STEPS[s].dish].name}: ${STEPS[s].title}`;
   let M;
   if (!S.started) M = { pill: 'רטטוי', nowText: 'מוכנים?', title: 'מתחילים לבשל?', sub: `${RECIPE.name} · הכול מוכן ב־${readyAt}`, art: 'salad', cam: ['', '', ''], next: seq[0] ? label(seq[0].id) : '', voice: 'אמרו "מתחילים"', idx: 0, total: 0 };
-  else if (S.finished) M = { pill: 'סיימנו', nowText: '', title: 'הכול מוכן!', sub: 'בתיאבון', art: 'check', cam: ['', '', ''], next: '', voice: '', idx: 0, total: 0 };
+  else if (S.finished) M = { pill: 'סיימנו', nowText: '', title: 'הכול מוכן!', sub: RECIPE.end, art: 'check', cam: ['', '', ''], next: '', voice: '', idx: 0, total: 0 };
   else if (cur) { const ds = dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: cur.sub || '', art: cur.art, cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
   else { const w = nextPassive(), ws = w && STEPS[w[0]]; M = { pill: 'הפסקה', nowText: 'עכשיו', title: 'אפשר לנוח רגע', sub: ws ? `${ws.title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות` : '', art: 'timer', cam: ['', '', ''], next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "מה עכשיו"', idx: 0, total: 0 }; }
   const dishes = RECIPE.dishes.map((d) => {
@@ -1240,6 +1304,9 @@ $('talk').addEventListener('click', () => {
   $('talk').querySelector('span').textContent = talkOn ? 'הקראה בקול: פועלת' : 'הקראה בקול: כבויה';
   if (!talkOn) { queue.length = 0; tts?.stop?.(); window.speechSynthesis?.cancel(); } else { audio(); say('הקראה בקול פועלת.', 'ok'); }
 });
+$('recipe').value = recipeId;
+$('recipe').addEventListener('change', (e) => { try { localStorage.setItem('rt-recipe', e.target.value); } catch (er) {} window.claude?.hot?.snapshot?.(() => ({})); S = null; location.reload(); });
+if (!ORDER.some((x) => STEPS[x].rise)) $('doughBtn').style.display = 'none';
 $('doughBtn').addEventListener('click', () => { S.photoFor = S.photoFor === 'dough' ? 'step' : 'dough'; render(); });
 $('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { onVoice(v, true); $('cmd').value = ''; } });
 $('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; onPhoto(f); });
@@ -1269,7 +1336,7 @@ addEventListener('keydown', (e) => {
   layout();
 });
 document.addEventListener('pointerdown', () => audio(), { once: true });
-$('chips').innerHTML = ['מתחילים', 'סיימתי', 'טיפלתי', 'הוספתי', 'עוד 5 דקות', 'טיימר 10 דקות', 'מה עכשיו', 'רטטוי, הבצק תפח?', 'רטטוי, במה להחליף ביצה?'].map((c) => `<span>${esc(c)}</span>`).join('');
+$('chips').innerHTML = ['מתחילים', 'סיימתי', 'טיפלתי', 'הוספתי', 'עוד 5 דקות', 'טיימר 10 דקות', 'מה עכשיו', ...RECIPE.chips].map((c) => `<span>${esc(c)}</span>`).join('');
 
 /* ---------- phone as the camera (room + assets) ---------- */
 const PHONE = location.hash === '#phone';
@@ -1422,6 +1489,7 @@ $('keyBtn').addEventListener('click', async () => {
 
 /* ---------- boot: keep the kitchen state through a page refresh ---------- */
 function boot(data) {
+  if (data && data.S && data.S.recipe !== recipeId) data = {};
   S = Object.assign(fresh(), data && data.S ? data.S : {});
   if (data && data.S) { S.pop = null; S.photoFor = S.photoFor === 'dough' ? 'dough' : 'step'; }
   window.claude?.hot?.snapshot?.(() => ({ S: Object.assign({}, S, { doughImg: null, pop: null }) }));
