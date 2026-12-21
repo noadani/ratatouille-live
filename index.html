@@ -213,6 +213,9 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
 #camCap { position: absolute; inset-inline: 10px; bottom: 10px; background: rgba(14,46,24,.88); color: var(--cream); border-radius: 12px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
 #camCap b { color: var(--sunshine); }
 #camCard { grid-column: 1 / -1; }
+#micDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #555; vertical-align: 0; }
+#micDot.on { background: var(--kiwi); }
+#micDot.wait { background: var(--sunshine); }
 #phoneUI { display: none; min-height: 100vh; padding: 20px 16px 32px; background: var(--deep); color: var(--cream); }
 .phone #frame, .phone #deck, .phone #fsbar { display: none !important; }
 .phone #phoneUI { display: flex; flex-direction: column; gap: 16px; }
@@ -273,6 +276,7 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
       <button id="mic" class="main" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/></svg><span>להתחיל להקשיב</span></button>
       <button id="talk" type="button" aria-pressed="true"><span>הקראה בקול: פועלת</span></button>
     </div>
+    <p class="hint" style="margin-top:8px"><span id="micDot"></span> <span id="micDiag">המיקרופון כבוי</span></p>
     <p class="live" id="heard" aria-live="polite"></p>
     <form class="row" id="cmdForm" style="margin-top:10px">
       <input id="cmd" type="text" placeholder='או הקלידו: "סיימתי", "עוד 5 דקות", "כמה מלח?"' autocomplete="off">
@@ -296,7 +300,7 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
       <button id="mode" type="button">בהיר / כהה (L)</button>
       <label class="hint" for="pace">מהירות הדגמה</label>
       <label class="hint" for="recipe">מתכון</label>
-      <select id="recipe"><option value="choc">כדורי שוקולד</option><option value="salad">סלט ולחמניות</option></select>
+      <select id="recipe"><option value="choc">כדורי שוקולד (פתי בר וגנאש)</option><option value="choc2">כדורי שוקולד מהירים</option><option value="salad">סלט ולחמניות</option></select>
       <select id="pace"><option value="1">זמן אמיתי</option><option value="10">פי 10</option><option value="30">פי 30</option></select>
       <button id="reset" type="button">להתחיל מחדש</button>
     </div>
@@ -367,19 +371,36 @@ sample.limits = async () => ({ images: { maxCount: 4 } });
 function dictation() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  let rec = null, want = false; const L = { p: [], f: [], s: [] };
+  let rec = null, want = false, running = false, fails = 0, timer = null; const L = { p: [], f: [], s: [], e: [] };
   const emit = (k, v) => L[k].forEach((fn) => { try { fn(v); } catch (e) {} });
+  function kick(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!want || running) return;
+      try { rec.start(); } catch (er) { emit('e', { error: 'start-failed: ' + (er && er.name) }); kick(1500); }
+    }, delay);
+  }
   function make() {
-    rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = true;
-    rec.onstart = () => emit('s', { state: 'listening' });
-    rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); } };
-    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); } };
-    rec.onend = () => { if (want) { setTimeout(() => { try { rec.start(); } catch (er) {} }, 250); } else emit('s', { state: 'idle', reason: 'stopped' }); };
+    rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onstart = () => { running = true; emit('s', { state: 'listening' }); };
+    rec.onaudiostart = () => { fails = 0; emit('e', { error: '' }); };
+    rec.onresult = (e) => { fails = 0; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (t.trim()) emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); } };
+    rec.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      emit('e', { error: e.error });
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); }
+      else fails++;
+    };
+    rec.onend = () => {
+      running = false;
+      if (want) { emit('s', { state: 'restarting' }); kick(fails > 3 ? 3000 : 200); }
+      else emit('s', { state: 'idle', reason: 'stopped' });
+    };
   }
   return {
-    start: async () => { want = true; if (!rec) make(); try { rec.start(); } catch (e) {} },
-    stop: async () => { want = false; try { rec && rec.stop(); } catch (e) {} },
-    onPartial: (fn) => L.p.push(fn), onFinal: (fn) => L.f.push(fn), onState: (fn) => L.s.push(fn),
+    start: async () => { want = true; if (!rec) make(); if (running) return; try { rec.start(); } catch (e) { kick(500); } },
+    stop: async () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} },
+    onPartial: (fn) => L.p.push(fn), onFinal: (fn) => L.f.push(fn), onState: (fn) => L.s.push(fn), onError: (fn) => L.e.push(fn),
   };
 }
 const D = dictation();
@@ -481,9 +502,54 @@ const CHOC = {
       en: 'Refrigerate for at least two hours.' },
   ],
 };
+const CHOC2 = {
+  name: 'כדורי שוקולד מהירים', name_en: 'Quick chocolate balls (broken biscuits, melted chocolate with oil, cocoa-sugar paste, coated in coconut or sprinkles)',
+  chips: ['התערובת יבשה מדי', 'כמה מים להוסיף?', 'במה לצפות?'], end: 'שומרים בקופסה סגורה במקרר או במקפיא. אפשר גם לאכול קפוא',
+  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'choc', name: 'שוקולד', icon: 'choc' }, { id: 'cocoa', name: 'נוזל קקאו', icon: 'cup' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  steps: [
+    { id: 'd1', dish: 'base', active: true, minutes: 3, deps: [], title: 'שוברים את הביסקוויטים', sub: '300 גרם בשקית זיפר סגורה, לחתיכות קטנות ולא לפירורים', art: 'cookie',
+      en: 'Put 300 g biscuits in a closed zip bag (or two sandwich bags) and break them into small pieces, not into crumbs.',
+      camera: { done: 'The biscuits are broken into small pieces (some chunks visible), inside a bag or already in a bowl.',
+        mistakes: ['The biscuits are crushed into fine crumbs or powder instead of small pieces (technique error).', 'The bag is open while hitting it and pieces fly out (preparation error).'] } },
+    { id: 'd2', dish: 'base', active: true, minutes: 1, deps: ['d1'], title: 'מעבירים לקערה גדולה', sub: 'את כל החתיכות מהשקית', art: 'bowl',
+      en: 'Move the broken biscuits into a large bowl.',
+      camera: { done: 'The broken biscuit pieces are in a large bowl.' } },
+    { id: 'd3', dish: 'choc', active: true, minutes: 2, deps: ['d2'], title: 'ממיסים שוקולד עם שמן', sub: '8 קוביות שוקולד (30 גרם) ו־2 כפות שמן קנולה, פעמיים חצי דקה במיקרו, ומערבבים', art: 'microwave',
+      en: 'In a small bowl or cup melt 8 squares of chocolate (30 g) with 2 tablespoons of canola oil in the microwave, twice for 30 seconds, stir, and set aside.',
+      camera: { done: 'A small bowl or cup holds smooth melted chocolate mixed with oil.',
+        mistakes: ['A large amount of oil is poured (far more than 2 tablespoons) (measurement error).', 'The chocolate looks burnt or grainy from heating too long without stirring (temperature error).'],
+        hazards: ['microwave_metal'] } },
+    { id: 'd4', dish: 'cocoa', active: true, minutes: 1, deps: ['d3'], title: 'קקאו וסוכר בכוס', sub: '3 כפות קקאו ו־3 כפות סוכר בכוס של 250 מ"ל, ומערבבים', art: 'cup',
+      en: 'In a 250 ml cup put 3 tablespoons of cocoa and 3 tablespoons of sugar and mix them together.',
+      camera: { done: 'A cup holds a dry brown mixture of cocoa and sugar that has been stirred.' } },
+    { id: 'd5', dish: 'cocoa', active: true, minutes: 2, deps: ['d4'], title: 'מוסיפים מים רותחים, כף אחרי כף', sub: '2 עד 3 כפות, עד שמתקבלת משחה חלקה והסוכר נמס', art: 'cup',
+      en: 'Add boiling water one tablespoon at a time (2-3 tablespoons) and stir until a smooth paste forms and the sugar melts.',
+      camera: { done: 'The cup holds a smooth, thick, dark cocoa paste.',
+        mistakes: ['A lot of boiling water is poured at once instead of spoon by spoon, so it becomes a thin liquid instead of a paste (measurement error).'] } },
+    { id: 'd6', dish: 'cocoa', active: true, minutes: 1, deps: ['d5'], title: 'משלימים לחצי כוס', sub: 'מים או חלב, עד חצי הכוס בדיוק', art: 'cup',
+      en: 'Fill the same cup up to half with water or milk, so all the liquid together is half a cup.',
+      camera: { done: 'The cup is about half full of brown cocoa liquid.',
+        mistakes: ['The cup is filled well above half (almost full), which will make the mixture too wet (measurement error).'] } },
+    { id: 'd7', dish: 'balls', active: true, minutes: 1, deps: ['d2', 'd3', 'd6'], title: 'שופכים הכול על הביסקוויטים', sub: 'את השוקולד המומס ואת חצי כוס הנוזלים', art: 'pour',
+      en: 'Pour the melted chocolate and the half cup of cocoa liquid into the bowl of biscuits.',
+      camera: { done: 'Chocolate and cocoa liquid have been poured over the biscuit pieces in the large bowl.' } },
+    { id: 'd8', dish: 'balls', active: true, minutes: 3, deps: ['d7'], title: 'מערבבים עד שהכול מצופה', sub: 'עד שהשוקולד מכסה את כל הביסקוויטים', art: 'mix',
+      en: 'Mix everything until the chocolate coats all the biscuits. If it is dry, add 2 tablespoons of water gradually; if it is runny, break more biscuits into it.',
+      camera: { done: 'All the biscuit pieces are evenly coated in chocolate, no pale dry biscuit pieces left.',
+        mistakes: ['The mixture is dry and crumbly with pale uncoated biscuits after mixing (fix: add 2 tablespoons of water gradually) (measurement error).',
+          'The mixture is runny and liquid, the pieces swim in chocolate (fix: break more biscuits into it) (measurement error).'] } },
+    { id: 'd9', dish: 'balls', active: true, minutes: 10, deps: ['d8'], title: 'מכדררים ומצפים', sub: 'בידיים רטובות, כדור קטן, ומגלגלים בקוקוס או בסוכריות', art: 'balls',
+      en: 'With wet hands roll small amounts into balls and coat them in a bowl of coconut, sprinkles, ground Lotus or pistachios.',
+      camera: { done: 'A tray or plate holds coated chocolate balls and the mixture bowl is empty or almost empty.',
+        mistakes: ['The person rolls with dry hands and the mixture sticks heavily to the hands (technique error: wet the hands).', 'The balls go to the tray without any coating (preparation error).'] } },
+    { id: 'd10', dish: 'balls', active: false, minutes: 180, deps: ['d9'], title: 'במקרר', status: 'מתקשים במקרר', timer: 'מקרר', art: 'fridge',
+      en: 'Keep in a closed box in the fridge for 3 hours before serving.' },
+  ],
+};
+const RECIPES = { choc: CHOC, choc2: CHOC2, salad: SALAD };
 let recipeId = 'choc';
-try { recipeId = localStorage.getItem('rt-recipe') === 'salad' ? 'salad' : 'choc'; } catch (e) {}
-const RECIPE = recipeId === 'salad' ? SALAD : CHOC;
+try { const v = localStorage.getItem('rt-recipe'); if (RECIPES[v]) recipeId = v; } catch (e) {}
+const RECIPE = RECIPES[recipeId];
 const STEPS = Object.fromEntries(RECIPE.steps.map((s) => [s.id, s]));
 const ORDER = RECIPE.steps.map((s) => s.id);
 const DISHES = Object.fromEntries(RECIPE.dishes.map((d) => [d.id, d]));
@@ -657,18 +723,31 @@ const CHIMES = {
 };
 const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 
-let tts = null, talkOn = true, speakingUntil = 0;
+let tts = null, talkOn = true, speakingUntil = 0, sayingNow = '';
 const queue = []; let speaking = false;
-function say(text, ch = 'info') { chime(ch); if (!talkOn || !text) return; queue.push({ text, ch }); if (!speaking) nextSpeech(); }
+function say(text, ch = 'info') {
+  chime(ch); if (!talkOn || !text) return;
+  if (ch === 'info') for (let i = queue.length - 1; i >= 0; i--) if (queue[i].ch === 'info') queue.splice(i, 1);
+  queue.push({ text, ch }); while (queue.length > 3) queue.shift();
+  if (!speaking) nextSpeech();
+}
 async function nextSpeech() {
-  const m = queue.shift(); if (!m) { speaking = false; return; }
-  speaking = true; speakingUntil = Infinity;
+  const m = queue.shift(); if (!m) { speaking = false; sayingNow = ''; return; }
+  speaking = true; sayingNow = m.text;
   await new Promise((r) => setTimeout(r, m.ch === 'danger' ? 950 : 380));
   let ok = false;
   if (tts) { try { await tts.speak(m.text.slice(0, 1900), { language: 'he' }); ok = true; } catch (e) { if (e && e.code === 'not_granted') tts = null; } }
   if (!ok) await browserSay(m.text);
-  speakingUntil = Date.now() + 700;
+  speakingUntil = Date.now() + 600;
   nextSpeech();
+}
+/* is this recognised phrase just our own voice coming back through the mic? */
+function isEcho(text) {
+  if (!sayingNow && Date.now() > speakingUntil) return false;
+  const w = (t) => norm(t).split(' ').filter((x) => x.length > 1);
+  const heard = w(text), said = new Set(w(sayingNow));
+  if (!heard.length || !said.size) return false;
+  return heard.filter((x) => said.has(x)).length / heard.length >= 0.5;
 }
 function browserSay(text) {
   return new Promise((done) => {
@@ -676,7 +755,7 @@ function browserSay(text) {
     const u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL';
     const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('he'));
     if (v) u.voice = v;
-    const t = setTimeout(done, 15000);
+    const t = setTimeout(() => { try { speechSynthesis.cancel(); } catch (e) {} done(); }, Math.min(12000, 2000 + text.length * 90));
     u.onend = u.onerror = () => { clearTimeout(t); done(); };
     speechSynthesis.speak(u);
   });
@@ -1325,10 +1404,12 @@ document.addEventListener('fullscreenchange', layout);
 const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
 
 /* ---------- dictation (Claude) ---------- */
-let dict = null, listening = false, micOff = false;
+let dict = null, listening = false, micOff = false, diagText = '';
+function micDiag(t) { diagText = t; const d = $('micDiag'); if (d) d.textContent = t || (listening ? 'מקשיבה' : micOff ? 'המיקרופון כבוי' : 'מדליקה מיקרופון…'); }
 function micUi() {
   $('mic').querySelector('span').textContent = listening ? 'המיקרופון דלוק (לחיצה מכבה)' : 'להדליק מיקרופון';
   $('mic').classList.toggle('on', listening); $('mic').classList.toggle('main', !listening);
+  if (!diagText) micDiag('');
   $('fsMic').textContent = listening ? 'מקשיבה (רווח)' : 'מיקרופון (רווח)';
 }
 function toggleMic() {
@@ -1631,13 +1712,18 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.
   
   if (dict) {
     dict.onState(({ state, reason }) => {
-      listening = state === 'listening'; micUi();
+      listening = state === 'listening' || state === 'restarting'; micUi();
+      $('micDot').className = state === 'listening' ? 'on' : state === 'restarting' ? 'wait' : '';
       if (state === 'idle' && reason === 'not_granted') $('micNote').textContent = 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון.';
       else if (listening) $('micNote').textContent = 'המיקרופון דלוק כל הזמן. מדברים רגיל, ובסוף משפט אני מגיבה: "סיימתי", "מה עושים עכשיו?", "כמה קוקוס?".';
       else if (!micOff) $('micNote').textContent = 'מדליקה את המיקרופון מחדש…';
     });
-    dict.onPartial(({ text }) => { if (Date.now() > speakingUntil) $('heard').textContent = '… ' + text; });
-    dict.onFinal(({ text }) => { if (Date.now() <= speakingUntil) return; onVoice(text); });
+    dict.onPartial(({ text }) => { $('heard').textContent = '… ' + text; micDiag('שומעת…'); });
+    dict.onFinal(({ text }) => { if (isEcho(text)) { micDiag('התעלמתי מהקול של המערכת עצמה'); return; } micDiag(''); onVoice(text); });
+    dict.onError?.(({ error }) => {
+      const M = { network: 'אין חיבור לשירות זיהוי הדיבור של כרום (צריך אינטרנט, ובדפדפן Chrome ולא Edge)', 'audio-capture': 'לא נמצא מיקרופון. בדקו שהמיקרופון מחובר ונבחר ב־Windows', 'language-not-supported': 'הדפדפן לא תומך בזיהוי עברית', 'not-allowed': 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון' };
+      micDiag(error ? (M[error] || 'שגיאת מיקרופון: ' + error) : '');
+    });
     if (!PROJ) {
       dict.start().catch(() => {});
       const wake = () => { if (!listening && !micOff) dict.start().catch(() => {}); };
