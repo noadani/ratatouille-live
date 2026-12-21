@@ -256,6 +256,7 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
     <div class="row" style="margin-bottom:12px">
       <button id="camBtn" class="main" type="button">להפעיל מצלמה</button>
       <select id="camSel" aria-label="בחירת מצלמה"></select>
+      <label class="btn"><input id="vidSrc" type="file" accept="video/*"><span>סרטון במקום מצלמה</span></label>
     </div>
     <video id="video" autoplay muted playsinline style="width:100%;max-height:260px;border-radius:12px;background:#0d120f;display:none"></video>
     <div class="row" style="margin:12px 0">
@@ -265,7 +266,7 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
     </div>
     <p class="hint" id="keyNote">המפתח נשמר רק בלשונית הזו ונמחק כשסוגרים אותה. הוא נשלח רק ל־Google.</p>
     <div class="row">
-      <label class="btn main" id="shotBtn" style="background:var(--sunshine);color:var(--deep);border-color:var(--sunshine)"><input id="file" type="file" accept="image/*" capture="environment"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/></svg><span>תמונה ידנית</span></label>
+      <label class="btn main" id="shotBtn" style="background:var(--sunshine);color:var(--deep);border-color:var(--sunshine)"><input id="file" type="file" accept="image/*,video/*"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/></svg><span>תמונה או סרטון קצר</span></label>
       <button id="doughBtn" type="button">התמונה הבאה: בצק</button>
     </div>
     <div id="shot" style="margin-top:14px"><img id="thumb" alt=""><div class="res" id="shotRes">כשהמצלמה פועלת היא בודקת לבד כל כמה שניות. אפשר גם להעלות תמונה ידנית.</div></div>
@@ -429,7 +430,7 @@ const CHOC = {
       en: 'Grind 2 sleeves of Petit Beurre biscuits gently in a food processor into coarse crumbs (not into fine sand), then move them to a large bowl.',
       camera: { done: 'The biscuits are ground into crumbs (small bits are fine) and sit in a large bowl or in the food processor bowl, with no whole biscuits left.',
         mistakes: ['The biscuits were ground for too long into a fine, sandy powder with no texture at all (technique error: it should be coarse crumbs).'] } },
-    { id: 'c2', dish: 'ganache', active: true, minutes: 2, deps: [], title: 'שוברים שוקולד לקערה קטנה', sub: '100 גרם שוקולד חלב, 100 גרם מריר, 30 גרם חמאה וחבילת שמנת מתוקה', art: 'choc',
+    { id: 'c2', dish: 'ganache', active: true, minutes: 2, deps: ['c1'], title: 'שוברים שוקולד לקערה קטנה', sub: '100 גרם שוקולד חלב, 100 גרם מריר, 30 גרם חמאה וחבילת שמנת מתוקה', art: 'choc',
       en: 'In a small microwave-safe bowl, break 100 g milk chocolate and 100 g dark chocolate, and add 30 g butter and one pack of whipping cream.',
       camera: { done: 'A small bowl holds broken chocolate pieces together with cream (white liquid) and a piece of butter.',
         mistakes: ['Only one kind of chocolate is used, or a whole large amount of butter (far more than 30 g, e.g. a whole 200 g block) goes into the bowl (measurement error).'],
@@ -445,11 +446,11 @@ const CHOC = {
     { id: 'c4', dish: 'base', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
       en: 'Pour the ganache over the ground biscuits in the large bowl.',
       camera: { done: 'Dark chocolate ganache has been poured over the biscuit crumbs in the large bowl.' } },
-    { id: 'c5', dish: 'balls', active: true, minutes: 1, deps: [], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
+    { id: 'c5', dish: 'balls', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
       en: 'In a cup, stir half a cup of hot water with one heaped tablespoon of cocoa (chocolate drink) powder.',
       camera: { done: 'A glass or cup holds brown cocoa liquid that has been stirred.',
         mistakes: ['A full cup or more of water is used instead of half a cup, which will make the mixture too wet (measurement error).'] } },
-    { id: 'c6', dish: 'balls', active: true, minutes: 1, deps: ['c4', 'c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
+    { id: 'c6', dish: 'balls', active: true, minutes: 1, deps: ['c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
       en: 'Pour the cocoa water over the mixture and stir lightly.',
       camera: { done: 'The cocoa liquid has been poured onto the biscuit and ganache mixture and lightly mixed in.' } },
     { id: 'c7', dish: 'balls', active: true, minutes: 3, deps: ['c6'], title: 'מוסיפים ¾ מהקוקוס', sub: 'בערך 75 גרם, ומשאירים רבע בצד לציפוי. מערבבים עד עיסה אחידה', art: 'mix',
@@ -967,7 +968,7 @@ function applyCheck(sid, r, secs, live = false) {
   const hzOn = hz.find((h) => streak.hz[h] >= need);
   if (hzOn && conf >= 0.4) { streak.hz = {}; raiseHazard(sid, hzOn); return render(); }
   streak.done = r.step_done && conf >= 0.45 ? streak.done + 1 : 0;
-  if (streak.done >= need && now() - S.since > (live ? Math.min(25, STEPS[sid].minutes * 12) : 0)) { streak.done = 0; completeCurrent('camera'); return; }
+  if (streak.done >= need && now() - S.since > (live && !fromFile() ? Math.min(25, STEPS[sid].minutes * 12) : 0)) { streak.done = 0; completeCurrent('camera'); return; }
   const mt = r.mistake_type || 'none';
   streak.m = r.mistake && mt !== 'none' && conf >= 0.55 ? [mt, streak.m[0] === mt ? streak.m[1] + 1 : 1] : ['', 0];
   if (streak.m[1] >= need && !suppressed(`m:${sid}:${mt}`) && !(S.alert && S.alert.step === sid)) { streak.m = ['', 0]; raiseMistake(sid, mt, r); }
@@ -1309,9 +1310,33 @@ $('recipe').addEventListener('change', (e) => { try { localStorage.setItem('rt-r
 if (!ORDER.some((x) => STEPS[x].rise)) $('doughBtn').style.display = 'none';
 $('doughBtn').addEventListener('click', () => { S.photoFor = S.photoFor === 'dough' ? 'step' : 'dough'; render(); });
 $('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { onVoice(v, true); $('cmd').value = ''; } });
-$('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; onPhoto(f); });
+async function framesOf(file, n = 4) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const url = URL.createObjectURL(file); v.src = url;
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); setTimeout(() => no(new Error('timeout')), 15000); });
+  const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1, out = [];
+  for (let i = 0; i < n; i++) {
+    await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(d - 0.05, d * (i + 0.5) / n); setTimeout(ok, 3000); });
+    const sc = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82)));
+  }
+  URL.revokeObjectURL(url);
+  return out.filter(Boolean);
+}
+async function onMedia(f) {
+  if (!f) return;
+  if (/^video\//.test(f.type)) {
+    $('shotRes').textContent = 'מוציאה פריימים מהסרטון…';
+    try { const fr = await framesOf(f, 4); if (!fr.length) throw 0; return onPhoto(fr[fr.length - 1], fr); }
+    catch (e) { $('shotRes').textContent = 'לא הצלחתי לקרוא את הסרטון. נסו קובץ MP4 קצר.'; return; }
+  }
+  onPhoto(f);
+}
+$('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; onMedia(f); });
 addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/')); if (f) onPhoto(f); });
+addEventListener('drop', (e) => { e.preventDefault(); const f = [...(e.dataTransfer?.files || [])].find((x) => /^(image|video)\//.test(x.type)); if (f) onMedia(f); });
 addEventListener('paste', (e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith('image/')); if (it) onPhoto(it.getAsFile()); });
 $('copyPhone')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('https://claude.ai/artifact/TFry9yxyoU2FkSdjc8Aooj#phone'); $('phoneState').textContent = 'הקישור הועתק'; } catch (e) {} });
 function drawQr() { try { const q = qrcode(0, 'M'); q.addData('https://claude.ai/artifact/TFry9yxyoU2FkSdjc8Aooj#phone'); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { $('qr').style.display = 'none'; } }
@@ -1390,21 +1415,6 @@ function phoneBoot() {
       P('pStatus').textContent = 'נשלח. המחשב בודק…';
     } catch (er) { P('pStatus').textContent = 'השליחה נכשלה' + (er && er.message ? ': ' + er.message : '') + '. נסו שוב.'; }
   });
-  async function framesOf(file, n = 4) {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-    const url = URL.createObjectURL(file); v.src = url;
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); setTimeout(() => no(new Error('timeout')), 15000); });
-    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1, out = [];
-    for (let i = 0; i < n; i++) {
-      await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(d - 0.05, d * (i + 0.5) / n); setTimeout(ok, 3000); });
-      const sc = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
-      c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82)));
-    }
-    URL.revokeObjectURL(url);
-    return out.filter(Boolean);
-  }
   P('pvid').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -1444,7 +1454,8 @@ async function startCam() {
     note('המצלמה חוברה'); listCams(); render();
   } catch (e) { $('shotRes').textContent = 'לא הצלחתי לפתוח את המצלמה. אשרו גישה למצלמה בכרום (הסמל ליד שורת הכתובת).'; }
 }
-const camOn = () => !!(stream && video.videoWidth);
+const fromFile = () => !stream && !!video.src && !!video.videoWidth;
+const camOn = () => !!((stream || video.src) && video.videoWidth);
 function grab() {
   const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
   c.getContext('2d').drawImage(video, 0, 0);
@@ -1462,17 +1473,33 @@ setInterval(async () => {
   if (busy || !sample || !window.RT_CFG.key) return;
   const riseStep = ORDER.find((s) => STEPS[s].rise && s in S.running);
   if (S.photoFor === 'dough' && riseStep) { lastCheck = Date.now(); const b = await grab(); return onPhoto(b); }
-  if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
-  const gap = motion > 0.012 ? 3500 : 20000;
-  if (Date.now() - lastCheck < gap) return;
+  if (fromFile()) {
+    if (video.ended || video.currentTime >= video.duration - 0.2) { if (!S.videoDone) { S.videoDone = true; note('הסרטון נגמר'); } return; }
+    if (S.alert && S.alert.level === 'danger') return;
+    if (!S.started) start();
+    if (!S.current || !STEPS[S.current].camera) { if (S.current) completeCurrent('camera'); return; }
+  } else {
+    if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
+    const gap = motion > 0.012 ? 3500 : 20000;
+    if (Date.now() - lastCheck < gap) return;
+  }
   lastCheck = Date.now();
   const sid = S.current, blob = await grab(); clip.push(blob); while (clip.length > 3) clip.shift(); const frames = clip.slice();
   photo = blob; photoAt = now(); $('thumb').src && URL.revokeObjectURL($('thumb').src); $('thumb').src = URL.createObjectURL(blob);
   busy = true; const t0 = Date.now();
   try { const r = await checkStep(frames.length > 1 ? frames[frames.length - 1] : blob, frames.length > 1 ? frames : null, true); if (S.current === sid) applyCheck(sid, r || {}, (Date.now() - t0) / 1000, true); }
   catch (e) { $('shotRes').textContent = errText(e); }
-  finally { busy = false; }
+  finally { busy = false; if (fromFile()) video.currentTime = Math.min(video.duration, video.currentTime + 1.5); }
 }, 1000);
+$('vidSrc').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null;
+  video.src = URL.createObjectURL(f); video.loop = false; video.muted = true; video.pause(); video.style.display = 'block';
+  video.onloadeddata = () => { video.currentTime = 0.5; };
+  clip.length = 0; S.videoDone = false;
+  note('סרטון במקום מצלמה: ' + f.name); $('shotRes').textContent = 'מריצה את הסרטון כאילו הוא המצלמה. המערכת עוברת עליו צעד אחרי צעד (כל 1.5 שניות של סרטון).';
+});
 $('camBtn').addEventListener('click', () => { audio(); startCam(); });
 $('camSel').addEventListener('change', () => stream && startCam());
 listCams();
