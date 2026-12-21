@@ -342,10 +342,17 @@ async function shrink(blob) {
     return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
   } catch (e) { return blob; }
 }
+/* Free Gemini keys allow only a few requests a minute: keep our own count, slow down on 429 and carry on by ourselves. */
+const RATE = { times: [], rpm: 10, until: 0, daily: false };
+window.RT_RATE = RATE;
+const slots = () => { const t = Date.now(); RATE.times = RATE.times.filter((x) => t - x < 60000); return RATE.rpm - RATE.times.length; };
+window.RT_CAN = (reserve = 0) => !!cfg.key && Date.now() >= RATE.until && slots() > reserve;
+window.RT_WAIT = () => Math.max(0, Math.ceil((Math.max(RATE.until, RATE.times.length >= RATE.rpm ? RATE.times[0] + 60000 : 0) - Date.now()) / 1000));
 let backoffUntil = 0;
 async function gemini(prompt, opts = {}) {
   if (!cfg.key) throw { code: 'no_key' };
-  if (Date.now() < backoffUntil) throw { code: 'rate_limited' };
+  if (Date.now() < backoffUntil || Date.now() < RATE.until || slots() <= 0) throw { code: 'rate_limited' };
+  RATE.times.push(Date.now());
   const parts = [{ text: prompt }];
   for (const im of [].concat(opts.images || [])) { const sm = await shrink(im); parts.push({ inline_data: { mime_type: 'image/jpeg', data: await b64(sm) } }); }
   const body = { contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } };
@@ -356,7 +363,17 @@ async function gemini(prompt, opts = {}) {
     if (/thinking/i.test(t)) { cfg.thinking = false; delete body.generationConfig.thinkingConfig; res = await fetch(API(cfg.model, cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
     else throw { code: /API key/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) };
   }
-  if (res.status === 429) { backoffUntil = Date.now() + 60000; throw { code: 'rate_limited' }; }
+  if (res.status === 429) {
+    const t = await res.text(); let delay = 30, daily = /PerDay|per day|daily/i.test(t);
+    try { const j = JSON.parse(t); for (const d of j.error?.details || []) if (d.retryDelay) delay = Math.max(5, parseFloat(d.retryDelay) || 30); } catch (e) {}
+    RATE.rpm = Math.max(4, RATE.rpm - 2);
+    if (daily && !RATE.daily) {
+      RATE.daily = true; const other = ALLOWED.find((m) => m !== cfg.model);
+      cfg.model = other; cfg.thinking = true; try { sessionStorage.setItem('rt-model', other); } catch (e) {}
+      RATE.until = Date.now() + 3000; throw { code: 'rate_limited', message: 'daily-switched' };
+    }
+    RATE.until = Date.now() + delay * 1000; throw { code: 'rate_limited' };
+  }
   if (res.status === 400 || res.status === 403) { const t = await res.text(); backoffUntil = Date.now() + 30000; throw { code: /API key|PERMISSION/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) }; }
   if (!res.ok) { backoffUntil = Date.now() + 10000; throw { code: 'upstream_error', message: 'HTTP ' + res.status }; }
   const j = await res.json();
@@ -680,7 +697,7 @@ const W = {
 };
 const norm = (t) => t.replace(/[\u0591-\u05C7]/g, '').replace(/["'׳״.,!?;:()\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const has = (t, words) => words.some((w) => new RegExp(`(^|\\s)ו?${reEsc(w)}($|\\s)`).test(t));
+const has = (t, words) => words.some((w) => new RegExp(`(^|\\s)(?:ו|ש|וש|כש)?${reEsc(w)}($|\\s)`).test(t));
 function minutesIn(t) {
   const m = t.match(/(\d+(?:\.\d+)?)/);
   if (m) return Math.max(1, Math.round(+m[1]));
@@ -699,7 +716,9 @@ function parse(text) {
   if (/(^|\s)עוד\s/.test(body) && /דק|שעה|\d/.test(body)) return { cmd: 'snooze', minutes: minutesIn(body) || 5 };
   if (has(body, ['מצב בהיר'])) return { cmd: 'mode', value: 'light' };
   if (has(body, ['מצב כהה'])) return { cmd: 'mode', value: 'dark' };
-  if (body.split(' ').length <= 4) for (const k of ['added', 'skip', 'handled', 'start', 'next', 'repeat']) if (has(body, W[k])) return { cmd: k };
+  if (has(body, ['שקט', 'די', 'תשתוק', 'תשתקי', 'עצור', 'עצרי', 'מספיק לדבר'])) return { cmd: 'hush' };
+  const words = body.split(' ').length, neg = /(^|\s)(לא|עוד לא|עדיין לא)\s/.test(body);
+  if (!neg && (words <= 4 || (words <= 9 && !/\?$/.test(text.trim())))) for (const k of ['added', 'skip', 'handled', 'start', 'next', 'repeat']) if (has(body, W[k])) return { cmd: k };
   if (woke && body) return { cmd: 'ask', question: body };
   return { cmd: 'none' };
 }
@@ -723,7 +742,7 @@ const CHIMES = {
 };
 const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 
-let tts = null, talkOn = true, speakingUntil = 0, sayingNow = '';
+let tts = null, talkOn = true, speakingUntil = 0, sayingNow = '', lastSaid = '';
 const queue = []; let speaking = false;
 function say(text, ch = 'info') {
   chime(ch); if (!talkOn || !text) return;
@@ -738,16 +757,16 @@ async function nextSpeech() {
   let ok = false;
   if (tts) { try { await tts.speak(m.text.slice(0, 1900), { language: 'he' }); ok = true; } catch (e) { if (e && e.code === 'not_granted') tts = null; } }
   if (!ok) await browserSay(m.text);
-  speakingUntil = Date.now() + 600;
+  speakingUntil = Date.now() + 1500; lastSaid = m.text;
   nextSpeech();
 }
 /* is this recognised phrase just our own voice coming back through the mic? */
 function isEcho(text) {
   if (!sayingNow && Date.now() > speakingUntil) return false;
   const w = (t) => norm(t).split(' ').filter((x) => x.length > 1);
-  const heard = w(text), said = new Set(w(sayingNow));
+  const heard = w(text), said = new Set(w(sayingNow + ' ' + (Date.now() < speakingUntil ? lastSaid : '')));
   if (!heard.length || !said.size) return false;
-  return heard.filter((x) => said.has(x)).length / heard.length >= 0.5;
+  return heard.filter((x) => said.has(x)).length / heard.length >= 0.4;
 }
 function browserSay(text) {
   return new Promise((done) => {
@@ -893,7 +912,10 @@ function addTimer(secs, name, resume = null) {
 function onVoice(text, typed = false) {
   const c = parse(text);
   if (c.cmd === 'none') {
-    if (sample && norm(text).split(' ').length >= 2) return understand(text, typed);
+    if (sample && norm(text).split(' ').length >= 2) {
+      if (!typed && window.RT_CAN && !window.RT_CAN(0)) { $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">Gemini עמוס כרגע. פקודות קצרות ("סיימתי", "טיפלתי") עובדות תמיד</span>`; return; }
+      return understand(text, typed);
+    }
     $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">לא הבנתי. נסו "סיימתי", "טיפלתי" או "עוד 5 דקות"</span>`; return;
   }
   audio(); chime('heard');
@@ -965,12 +987,13 @@ const CMD = {
     note(`טיימר חדש: ${label}, ${minutes} דקות`); say(`הפעלתי טיימר ל${minutes} דקות.`, 'ok');
   },
   mode({ value }) { S.mode = value; },
+  hush() { queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {} tts?.stop?.(); },
   ask({ question }) { answer(question); },
 };
 
 /* ================= Claude: looking at photos and answering ================= */
 let sample = null, canImages = false, busy = false;
-const ERR = { no_key: 'צריך להדביק מפתח Gemini', bad_key: 'המפתח לא תקין', not_granted: 'אין הרשאה', rate_limited: 'יותר מדי בקשות. נסו שוב בעוד דקה', session_expired: 'צריך מפתח חדש', image_rejected: 'התמונה לא התקבלה. נסו צילום אחר', images_unavailable: 'שליחת תמונות לא זמינה כאן' };
+const ERR = { no_key: 'צריך להדביק מפתח Gemini', bad_key: 'המפתח לא תקין', not_granted: 'אין הרשאה', rate_limited: 'Gemini ביקש להאט. ממשיכה לבד עוד רגע', session_expired: 'צריך מפתח חדש', image_rejected: 'התמונה לא התקבלה. נסו צילום אחר', images_unavailable: 'שליחת תמונות לא זמינה כאן' };
 const errText = (e) => ERR[e && e.code] || 'לא הצלחתי לקבל תשובה. נסו שוב';
 
 function recipeContext() {
@@ -1606,6 +1629,7 @@ function camCaption() {
   const src = fromFile() ? 'סרטון' : 'מצלמה';
   if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "טיפלתי" כדי להמשיך' : ''}`;
   else if (!window.RT_CFG.key) c.innerHTML = `${src} פועל · <b>הדביקו מפתח Gemini</b> כדי שהמערכת תבין מה היא רואה`;
+  else if (window.RT_WAIT() > 2 && !window.RT_CAN(2)) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה החינמית של Gemini מאטה אותי. ממשיכה לבד בעוד ${window.RT_WAIT()} שניות`;
   else if (!S.started) c.innerHTML = `${src} פועל · אמרו "מתחילים"`;
   else if (S.current) c.innerHTML = `<b>${esc(STEPS[S.current].title)}</b>${S.coach ? ' · ' + esc(S.coach) : S.seen ? ' · ' + esc(S.seen) : ' · מסתכלת…'}`;
   else c.textContent = S.finished ? 'הכול מוכן' : 'מחכים לטיימר';
@@ -1623,7 +1647,7 @@ setInterval(async () => {
     if (video.paused) return;
   }
   if (Date.now() - lastGrab >= 1400) { lastGrab = Date.now(); grab().then((b) => { if (b) { clip.push(b); while (clip.length > 3) clip.shift(); } }); }
-  if (busy || !sample || !window.RT_CFG.key) return;
+  if (busy || !sample || !window.RT_CFG.key || !window.RT_CAN(2)) return;
   const riseStep = ORDER.find((x) => STEPS[x].rise && x in S.running);
   if (S.photoFor === 'dough' && riseStep) { lastCheck = Date.now(); const b = await grab(); return onPhoto(b); }
   if (file && !S.started) start();
@@ -1719,7 +1743,12 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.
       else if (!micOff) $('micNote').textContent = 'מדליקה את המיקרופון מחדש…';
     });
     dict.onPartial(({ text }) => { $('heard').textContent = '… ' + text; micDiag('שומעת…'); });
-    dict.onFinal(({ text }) => { if (isEcho(text)) { micDiag('התעלמתי מהקול של המערכת עצמה'); return; } micDiag(''); onVoice(text); });
+    dict.onFinal(({ text }) => {
+      if (isEcho(text)) { micDiag('התעלמתי מהקול של המערכת עצמה'); return; }
+      const talking = speaking || Date.now() < speakingUntil;
+      if (talking && ['none', 'ask'].includes(parse(text).cmd)) { micDiag('בזמן שאני מדברת אני מגיבה רק לפקודות קצרות'); return; }
+      micDiag(''); onVoice(text);
+    });
     dict.onError?.(({ error }) => {
       const M = { network: 'אין חיבור לשירות זיהוי הדיבור של כרום (צריך אינטרנט, ובדפדפן Chrome ולא Edge)', 'audio-capture': 'לא נמצא מיקרופון. בדקו שהמיקרופון מחובר ונבחר ב־Windows', 'language-not-supported': 'הדפדפן לא תומך בזיהוי עברית', 'not-allowed': 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון' };
       micDiag(error ? (M[error] || 'שגיאת מיקרופון: ' + error) : '');
