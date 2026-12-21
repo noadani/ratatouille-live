@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>רטטוי חי</title>
+<meta name="description" content="עוזר מטבח קולי לסלט ירקות ולחמניות, שמוצג כפס רחב למקרן מעל השיש. מדברים איתו בעברית (סיימתי, עוד 5 דקות, טיימר), הוא מסדר את סדר העבודה בין שתי המנות, מנהל טיימרים, מקריא הוראות, ובודק צילום מהמטבח כדי לזהות שסיימתם שלב, טעות או סכנה. Kitchen assistant, cooking coach, projector display, voice timer.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob: mediastream:; connect-src https://generativelanguage.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Rubik:wght@300..900&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --sunshine: #ffc926; --cream: #f3e8cc; --carrot: #f96015;
+  --tomato: #d52518;   --forest: #18542a; --kiwi: #9abc05;
+  --deep: #0e2e18;
+  --display: Fredoka, Rubik, sans-serif; --text: Rubik, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.light {
+  --field: var(--cream); --ink: var(--forest);
+  --muted-line: rgba(24, 84, 42, .16); --track: rgba(24, 84, 42, .14); --ring: var(--carrot);
+  --now-bg: var(--forest); --now-ink: var(--cream);
+  --ready-bg: var(--sunshine); --ready-ink: var(--forest);
+  --active-bg: var(--sunshine); --active-ink: var(--forest);
+  --urgent-bg: var(--tomato); --urgent-ink: var(--cream);
+  --done: var(--forest); --bar: var(--forest); --cam-dot: var(--kiwi); --focus: var(--forest);
+  --attn-bg: var(--sunshine); --attn-ink: var(--forest);
+}
+.dark {
+  --field: var(--deep); --ink: var(--cream);
+  --muted-line: rgba(243, 232, 204, .18); --track: rgba(243, 232, 204, .16); --ring: var(--sunshine);
+  --now-bg: var(--sunshine); --now-ink: var(--deep);
+  --ready-bg: transparent; --ready-ink: var(--kiwi);
+  --active-bg: var(--forest); --active-ink: var(--cream);
+  --urgent-bg: var(--carrot); --urgent-ink: var(--deep);
+  --done: var(--kiwi); --bar: var(--sunshine); --cam-dot: var(--kiwi); --focus: var(--sunshine);
+  --attn-bg: var(--sunshine); --attn-ink: var(--deep);
+}
+#wall { --danger-bg: var(--tomato); --danger-ink: var(--cream); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html, body { background: #000; }
+body { font-family: var(--text); color: #e8e2d2; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; overflow-x: clip; }
+svg { display: block; }
+
+/* ---------- the projector strip: 2200 x 400, scaled to the window ---------- */
+#frame { position: relative; width: 100%; overflow: hidden; }
+#stage { position: absolute; top: 0; left: 0; width: 2200px; height: 400px; transform-origin: 0 0; color: var(--ink); }
+#wall { position: relative; width: 2200px; height: 400px; display: flex; gap: 28px; }
+.panel { background: var(--field); border-radius: 26px; height: 400px; position: relative; overflow: hidden; }
+#dishes { width: 440px; padding: 26px 26px 22px; display: flex; flex-direction: column; }
+#main   { flex: 1; padding: 30px 44px 26px; display: flex; flex-direction: column; }
+#timers { width: 252px; padding: 26px 20px 22px; display: flex; flex-direction: column; }
+
+.title { font-size: 26px; font-weight: 600; }
+.head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 6px 16px; font-size: 20px; font-weight: 600; white-space: nowrap; }
+#main .head .now { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; }
+#main .now .pill { background: var(--now-bg); color: var(--now-ink); font-size: 22px; padding: 6px 20px; }
+.steps { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 600; direction: ltr; }
+.steps .dots { display: flex; gap: 7px; }
+.steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--track); }
+.steps i.on { background: var(--ink); }
+.steps i.cur { width: 26px; border-radius: 6px; background: var(--ring); }
+.body { flex: 1; display: flex; align-items: center; gap: 48px; min-height: 0; }
+.body .text { flex: 1; }
+h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
+.sub { font-size: 38px; font-weight: 500; margin-top: 16px; line-height: 1.25; text-wrap: balance; }
+.cam { display: flex; align-items: center; gap: 12px; margin-top: 22px; font-size: 24px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.cam b { font-weight: 700; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--cam-dot); flex: none; }
+.dot.off { background: var(--track); }
+.art { width: 190px; height: 190px; flex: none; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 2px solid var(--muted-line); padding-top: 18px; min-height: 64px; }
+.next { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.next b { font-weight: 700; }
+.next svg { width: 28px; height: 28px; flex: none; }
+.voice { border: 2px solid var(--ink); color: var(--ink); }
+.voice svg { width: 20px; height: 20px; }
+
+#dishes .ready { background: var(--ready-bg); color: var(--ready-ink); }
+.dark #dishes .ready { border: 2px solid var(--kiwi); padding: 4px 14px; }
+.dlist { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; margin: 8px -10px 0; }
+.drow { display: flex; align-items: center; gap: 14px; padding: 9px 10px; border-radius: 16px; }
+.drow.active { background: var(--active-bg); color: var(--active-ink); }
+.drow .ic { width: 34px; height: 34px; flex: none; }
+.drow .nm { flex: 1; }
+.drow .nm b { display: block; font-size: 23px; font-weight: 600; line-height: 1.2; }
+.drow .nm span { display: block; font-size: 19px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini { width: 64px; height: 8px; border-radius: 4px; background: var(--track); flex: none; overflow: hidden; display: flex; }
+.mini i { display: block; height: 100%; background: var(--bar); border-radius: 4px; transition: width 600ms var(--ease-out); }
+.light .drow.active .mini { background: rgba(24,84,42,.22); }
+.light .drow.active .mini i { background: var(--forest); }
+.dark .drow.active .mini { background: rgba(243,232,204,.2); }
+.dark .drow.active .mini i { background: var(--sunshine); }
+.donebar { display: flex; align-items: center; gap: 16px; font-size: 19px; font-weight: 600; min-height: 26px; }
+.donebar span { display: inline-flex; align-items: center; gap: 6px; color: var(--done); }
+.donebar .none { color: var(--ink); opacity: .55; font-weight: 500; }
+.donebar svg { width: 18px; height: 18px; }
+
+.tlist { flex: 1; display: flex; flex-direction: column; gap: 10px; margin: 12px -8px 0; }
+.trow { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 16px; color: var(--ink); }
+.trow .t { font-size: 36px; font-weight: 700; line-height: 1; direction: ltr; text-align: right; }
+.trow .l { font-size: 19px; font-weight: 600; margin-top: 4px; font-family: var(--display); font-variation-settings: 'wdth' 110; }
+.trow.urgent { background: var(--urgent-bg); color: var(--urgent-ink); }
+.trow svg.ring { width: 46px; height: 46px; flex: none; }
+.tempty { font-size: 19px; font-weight: 500; opacity: .55; margin-top: 8px; line-height: 1.35; }
+
+#pop { position: absolute; top: 0; bottom: 0; display: none; padding: 34px 44px; background: var(--field); border-radius: 26px; box-shadow: inset 0 0 0 4px var(--focus); gap: 44px; align-items: center; }
+.screen-pop #pop { display: flex; }
+#pop .q { background: var(--now-bg); color: var(--now-ink); font-size: 22px; padding: 8px 20px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#pop .q svg { width: 22px; height: 22px; flex: none; }
+#pop h2 { font-size: 66px; font-weight: 700; line-height: 1.05; margin-top: 22px; text-wrap: balance; }
+#pop p { font-size: 32px; font-weight: 500; line-height: 1.35; margin-top: 14px; text-wrap: balance; }
+#pop .remind { margin-top: 22px; background: var(--ready-bg); color: var(--ready-ink); font-size: 24px; padding: 8px 22px; }
+.dark #pop .remind { border: 2px solid var(--kiwi); }
+#pop .left { width: 380px; flex: none; }
+#pop .photo { position: relative; height: 230px; border-radius: 20px; overflow: hidden; background: var(--track); }
+#pop .photo img { width: 100%; height: 100%; object-fit: cover; }
+#pop .photo .pill { position: absolute; top: 12px; right: 12px; background: var(--cream); color: var(--forest); font-size: 17px; padding: 4px 12px; }
+#pop .meter { margin-top: 16px; }
+#pop .meter .lb { display: flex; justify-content: space-between; font-size: 20px; font-weight: 500; }
+#pop .meter b { font-weight: 800; }
+#pop .bar { margin-top: 8px; height: 14px; border-radius: 7px; background: var(--track); overflow: hidden; display: flex; }
+#pop .bar i { background: var(--ring); border-radius: 7px; }
+#pop .bigcard { border-radius: 22px; border: 3px solid var(--muted-line); padding: 22px 26px; }
+#pop .big { font-size: 64px; font-weight: 700; line-height: 1.05; }
+#pop .opt { display: flex; gap: 16px; align-items: center; border-radius: 20px; padding: 16px 20px; border: 3px solid var(--muted-line); }
+#pop .opt + .opt { margin-top: 14px; }
+#pop .opt.best { border-color: var(--ring); }
+#pop .opt .n { width: 44px; height: 44px; border-radius: 50%; background: var(--ring); color: var(--field); font-size: 24px; font-weight: 700; display: grid; place-items: center; flex: none; }
+#pop .opt b { display: block; font-size: 26px; font-weight: 700; }
+#pop .opt span { display: block; font-size: 20px; font-weight: 500; margin-top: 2px; }
+
+.alert .panel.side .head, .alert .panel.side .donebar,
+.alert .panel.side .drow:not(.keep), .alert .panel.side .trow:not(.keep),
+.screen-pop .panel.side .head, .screen-pop .panel.side .donebar,
+.screen-pop .panel.side .drow:not(.keep), .screen-pop .panel.side .trow:not(.keep) { opacity: .28; }
+#main.danger { background: var(--danger-bg); color: var(--danger-ink); box-shadow: 0 0 0 6px var(--danger-bg), 0 0 0 12px rgba(213,37,24,.35); }
+#main.attn   { background: var(--attn-bg); color: var(--attn-ink); }
+#main.danger, #main.attn { --ink: currentColor; --muted-line: currentColor; }
+.badge { display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; padding: 7px 20px 7px 18px; font-size: 24px; font-weight: 700; }
+#main.danger .badge { background: var(--cream); color: var(--tomato); }
+#main.attn .badge   { background: var(--attn-ink); color: var(--attn-bg); }
+.badge svg { width: 26px; height: 26px; }
+.src { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
+#main.danger h1, #main.attn h1 { font-size: 92px; }
+#main.danger .sub, #main.attn .sub { font-weight: 700; }
+#main.danger .dot { background: var(--cream); } #main.attn .dot { background: currentColor; }
+#main.danger .foot { border-top-color: rgba(243,232,204,.5); }
+#main.attn .foot { border-top-color: rgba(14,46,24,.3); }
+#main .voice2 { display: flex; gap: 12px; flex: none; }
+.drow.danger { background: var(--tomato); color: var(--cream); }
+.drow.danger .mini { background: rgba(243,232,204,.3); } .drow.danger .mini i { background: var(--cream); }
+.drow.attn { background: var(--sunshine); color: var(--attn-ink); }
+.trow.attn { background: var(--sunshine); color: var(--attn-ink); }
+.trow.attn .rg { color: var(--attn-ink) !important; }
+.trow.new { box-shadow: inset 0 0 0 3px var(--focus); }
+.trow .newtag { font-size: 15px; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--focus); color: var(--field); margin-inline-start: 6px; vertical-align: 3px; font-family: var(--display); }
+.toast { display: inline-flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; border-radius: 999px; padding: 8px 24px 8px 18px; background: var(--now-bg); color: var(--now-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast svg { width: 26px; height: 26px; flex: none; }
+
+h1, h2, .title, .pill, .badge, .toast, .drow .nm b, #pop .big, #pop .opt b, #pop .opt .n, .next b {
+  font-family: var(--display); font-variation-settings: 'wdth' 118; }
+
+.panel, .drow, .trow { transition: background-color 200ms var(--ease-out), opacity 200ms var(--ease-out); }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 6px var(--danger-bg), 0 0 0 12px rgba(213,37,24,.35); }
+                   50% { box-shadow: 0 0 0 10px var(--danger-bg), 0 0 0 22px rgba(213,37,24,.25); } }
+#main.danger.enter { animation: pulse 420ms var(--ease-out) 2; }
+@keyframes slidein { from { transform: translateY(8px); opacity: .6; } to { transform: none; opacity: 1; } }
+#main.attn.enter { animation: slidein 200ms var(--ease-out); }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+#pop.enter, .toast.enter, #main.step-enter .body { animation: fadein 150ms var(--ease-out); }
+
+/* ---------- the laptop controls under the strip ---------- */
+#deck { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+@media (max-width: 860px) { #deck { grid-template-columns: minmax(0, 1fr); } }
+.card { background: #141a16; border: 1px solid #263028; border-radius: 18px; padding: 18px; }
+.card h3 { font: 600 18px/1.3 var(--display); font-variation-settings: 'wdth' 112; color: var(--cream); margin-bottom: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, .btn { font: 600 16px var(--text); border-radius: 999px; border: 2px solid #3a463c; background: #1d251f; color: var(--cream); min-height: 44px; padding: 8px 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+button:hover, .btn:hover { border-color: #5b6b5e; }
+button:focus-visible, .btn:focus-within, input:focus-visible, select:focus-visible { outline: 3px solid var(--sunshine); outline-offset: 2px; }
+button.main { background: var(--sunshine); color: var(--deep); border-color: var(--sunshine); }
+button.on { background: var(--kiwi); color: var(--deep); border-color: var(--kiwi); }
+button svg, .btn svg { width: 20px; height: 20px; }
+#mic { min-height: 64px; font-size: 20px; padding: 10px 26px; }
+#mic svg { width: 26px; height: 26px; }
+.btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.btn { position: relative; }
+input[type=text], input[type=password], select { font: 16px var(--text); background: #0d120f; color: var(--cream); border: 2px solid #3a463c; border-radius: 12px; min-height: 44px; padding: 8px 12px; }
+#cmd { flex: 1 1 220px; }
+.hint { font-size: 14px; color: #9aa596; line-height: 1.5; }
+.live { min-height: 24px; font-size: 16px; color: var(--cream); }
+.live b { color: var(--sunshine); font-weight: 600; }
+#shot { display: flex; gap: 14px; align-items: flex-start; }
+#shot img { width: 132px; height: 96px; object-fit: cover; border-radius: 12px; background: #0d120f; flex: none; }
+#shot .res { font-size: 15px; line-height: 1.5; color: #d9d3c2; }
+#shot .res b { color: var(--cream); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips span { font-size: 14px; border: 1px solid #3a463c; border-radius: 999px; padding: 3px 10px; color: #cfc9b8; }
+#log { max-height: 220px; overflow: auto; font-size: 14px; line-height: 1.55; color: #bdb7a6; }
+#log div { padding: 2px 0; border-bottom: 1px solid #1e2620; }
+#log time { color: #7f8a7c; margin-left: 10px; direction: ltr; display: inline-block; }
+#plan { list-style: none; font-size: 15px; line-height: 1.5; }
+#plan li { display: flex; gap: 10px; padding: 3px 0; }
+#plan time { color: var(--sunshine); direction: ltr; flex: none; width: 3.2em; }
+#plan .d { color: #9aa596; }
+.wide { grid-column: 1 / -1; }
+#camBox { position: relative; border-radius: 14px; overflow: hidden; background: #0d120f; aspect-ratio: 16 / 9; max-height: 460px; display: grid; place-items: center; }
+#camBox video { width: 100%; height: 100%; object-fit: contain; display: block; }
+#camCap { position: absolute; inset-inline: 10px; bottom: 10px; background: rgba(14,46,24,.88); color: var(--cream); border-radius: 12px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
+#camCap b { color: var(--sunshine); }
+#camCard { grid-column: 1 / -1; }
+#phoneUI { display: none; min-height: 100vh; padding: 20px 16px 32px; background: var(--deep); color: var(--cream); }
+.phone #frame, .phone #deck, .phone #fsbar { display: none !important; }
+.phone #phoneUI { display: flex; flex-direction: column; gap: 16px; }
+#phoneUI .pill { align-self: flex-start; background: var(--sunshine); color: var(--deep); font: 600 16px var(--display); }
+#pTitle { font: 700 34px/1.1 var(--display); font-variation-settings: 'wdth' 112; }
+#pSub { font-size: 18px; line-height: 1.4; opacity: .9; }
+#pAlert { display: none; border-radius: 16px; padding: 14px 16px; font-weight: 600; font-size: 18px; background: var(--sunshine); color: var(--deep); }
+#pAlert.danger { background: var(--tomato); color: var(--cream); }
+#pShoot { justify-content: center; min-height: 96px; font-size: 24px; border-radius: 24px; background: var(--sunshine); color: var(--deep); border-color: var(--sunshine); }
+#pShoot svg { width: 34px; height: 34px; }
+#pStatus { font-size: 17px; line-height: 1.45; min-height: 50px; }
+#pThumb { width: 100%; max-height: 40vh; object-fit: cover; border-radius: 16px; display: none; }
+#phoneUI .row button { flex: 1 1 0; }
+#qr { background: #fff; padding: 8px; border-radius: 12px; width: 156px; height: 156px; flex: none; }
+#qr svg { width: 100%; height: 100%; }
+.fs #deck { display: none; }
+.projector #deck, .projector #fsbar { display: none !important; }
+.projector { cursor: none; overflow: hidden; }
+#projHint { display: none; position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #666; font-size: 14px; }
+.projector #projHint { display: block; }
+.fs #fsbar { display: flex; }
+#fsbar { display: none; position: fixed; left: 12px; bottom: 10px; gap: 8px; opacity: .55; }
+#fsbar button { min-height: 36px; padding: 4px 12px; font-size: 14px; background: #111; border-color: #333; color: #aaa; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="frame"><div id="stage" class="dark"><div id="wall"></div></div></div>
+
+<div id="projHint">מסך המקרן · F למסך מלא · חיצים להזזת הפס · + / − לגודל · הקול יוצא מהכרטיסייה הראשית</div>
+<div id="fsbar"><button id="fsMic" type="button">מיקרופון (רווח)</button><button id="fsShot" type="button">צילום (P)</button><button id="fsExit" type="button">יציאה (Esc)</button></div>
+
+<main id="deck">
+  <section class="card" id="camCard">
+    <h3>המצלמה החיה</h3>
+    <div class="row" style="margin-bottom:12px">
+      <button id="camBtn" class="main" type="button">להפעיל מצלמה</button>
+      <select id="camSel" aria-label="בחירת מצלמה"></select>
+      <label class="btn"><input id="vidSrc" type="file" accept="video/*"><span>סרטון במקום מצלמה</span></label>
+    </div>
+    <div id="camBox"><video id="video" autoplay muted playsinline></video><div id="camCap" aria-live="polite">המצלמה כבויה. הפעילו מצלמה או בחרו סרטון.</div></div>
+    <div class="row" style="margin:12px 0">
+      <input id="key" type="password" placeholder="מפתח Gemini (מ־aistudio.google.com)" autocomplete="off" style="flex:1 1 200px">
+      <select id="model" aria-label="מודל"><option value="gemini-3.5-flash-lite">מהיר</option><option value="gemini-3.8-flash">מדויק יותר</option></select>
+      <button id="keyBtn" type="button">חיבור</button>
+    </div>
+    <p class="hint" id="keyNote">המפתח נשמר רק בלשונית הזו ונמחק כשסוגרים אותה. הוא נשלח רק ל־Google.</p>
+    <div class="row">
+      <label class="btn main" id="shotBtn" style="background:var(--sunshine);color:var(--deep);border-color:var(--sunshine)"><input id="file" type="file" accept="image/*,video/*"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/></svg><span>תמונה או סרטון קצר</span></label>
+      <button id="doughBtn" type="button">התמונה הבאה: בצק</button>
+    </div>
+    <div id="shot" style="margin-top:14px"><img id="thumb" alt=""><div class="res" id="shotRes">כשהמצלמה פועלת היא בודקת לבד כל כמה שניות. אפשר גם להעלות תמונה ידנית.</div></div>
+  </section>
+
+  <section class="card">
+    <h3>דיבור</h3>
+    <div class="row">
+      <button id="mic" class="main" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/></svg><span>להתחיל להקשיב</span></button>
+      <button id="talk" type="button" aria-pressed="true"><span>הקראה בקול: פועלת</span></button>
+    </div>
+    <p class="live" id="heard" aria-live="polite"></p>
+    <form class="row" id="cmdForm" style="margin-top:10px">
+      <input id="cmd" type="text" placeholder='או הקלידו: "סיימתי", "עוד 5 דקות", "כמה מלח?"' autocomplete="off">
+      <button type="submit">שליחה</button>
+    </form>
+    <div class="chips" id="chips"></div>
+    <p class="hint" id="micNote" style="margin-top:10px"></p>
+  </section>
+
+
+  <section class="card">
+    <h3>סדר העבודה</h3>
+    <ol id="plan"></ol>
+  </section>
+
+  <section class="card wide">
+    <h3>תצוגה</h3>
+    <div class="row">
+      <button id="projTab" class="main" type="button">פתיחת מסך המקרן בכרטיסייה נפרדת</button>
+      <button id="fs" type="button">מסך מלא למקרן (F)</button>
+      <button id="mode" type="button">בהיר / כהה (L)</button>
+      <label class="hint" for="pace">מהירות הדגמה</label>
+      <label class="hint" for="recipe">מתכון</label>
+      <select id="recipe"><option value="choc">כדורי שוקולד (פתי בר וגנאש)</option><option value="choc2">כדורי שוקולד מהירים</option><option value="salad">סלט ולחמניות</option></select>
+      <select id="pace"><option value="1">זמן אמיתי</option><option value="10">פי 10</option><option value="30">פי 30</option></select>
+      <button id="reset" type="button">להתחיל מחדש</button>
+    </div>
+    <p class="hint" style="margin-top:10px">במסך מלא נשאר רק הפס. חיצים מזיזים אותו למעלה ולמטה, + ו־ − משנים גודל. מהירות הדגמה מקצרת רק את זמני ההמתנה (תפיחה, אפייה).</p>
+  </section>
+
+  <section class="card wide">
+    <h3>יומן</h3>
+    <div id="log"></div>
+    <div class="row" style="margin-top:12px"><button id="copyLog" type="button">העתקת יומן בפורמט Qualcomm</button><span class="hint" id="copied"></span></div>
+  </section>
+</main>
+
+<div id="phoneUI">
+  <span class="pill" id="pPill">רטטוי · מצלמה</span>
+  <div id="pTitle">מתחברת למחשב…</div>
+  <div id="pSub">השאירו את הדף פתוח גם במחשב.</div>
+  <div id="pAlert" role="alert"></div>
+  <label class="btn" id="pShoot"><input id="pfile" type="file" accept="image/*" capture="environment"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/></svg><span>לצלם</span></label>
+  <label class="btn" id="pVideo" style="justify-content:center;min-height:64px;font-size:20px;border-radius:20px"><input id="pvid" type="file" accept="video/*" capture="environment"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><rect x="6" y="18" width="36" height="28" rx="4"/><path d="M42 28l16-8v24l-16-8z"/></svg><span>לצלם וידאו קצר</span></label>
+  <div id="pStatus" aria-live="polite">מצלמים את השיש, והמחשב בודק ומציג על המקרן.</div>
+  <div class="row"><button type="button" data-say="סיימתי">סיימתי</button><button type="button" data-say="טיפלתי">טיפלתי</button><button type="button" data-say="מתחילים">מתחילים</button></div>
+  <img id="pThumb" alt="">
+</div>
+
+<script>
+{
+const API = (m, k) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(k)}`;
+const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const cfg = { key: '', model: ALLOWED[0], thinking: true };
+try { cfg.key = sessionStorage.getItem('rt-key') || ''; cfg.model = ALLOWED.includes(sessionStorage.getItem('rt-model')) ? sessionStorage.getItem('rt-model') : ALLOWED[0]; } catch (e) {}
+window.RT_CFG = cfg;
+const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+async function shrink(blob) {
+  try {
+    const bm = await createImageBitmap(blob), sc = Math.min(1, 1024 / Math.max(bm.width, bm.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bm.width * sc); c.height = Math.round(bm.height * sc);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
+  } catch (e) { return blob; }
+}
+let backoffUntil = 0;
+async function gemini(prompt, opts = {}) {
+  if (!cfg.key) throw { code: 'no_key' };
+  if (Date.now() < backoffUntil) throw { code: 'rate_limited' };
+  const parts = [{ text: prompt }];
+  for (const im of [].concat(opts.images || [])) { const sm = await shrink(im); parts.push({ inline_data: { mime_type: 'image/jpeg', data: await b64(sm) } }); }
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } };
+  if (cfg.thinking) body.generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  let res = await fetch(API(cfg.model, cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 400 && cfg.thinking) {
+    const t = await res.text();
+    if (/thinking/i.test(t)) { cfg.thinking = false; delete body.generationConfig.thinkingConfig; res = await fetch(API(cfg.model, cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    else throw { code: /API key/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) };
+  }
+  if (res.status === 429) { backoffUntil = Date.now() + 60000; throw { code: 'rate_limited' }; }
+  if (res.status === 400 || res.status === 403) { const t = await res.text(); backoffUntil = Date.now() + 30000; throw { code: /API key|PERMISSION/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) }; }
+  if (!res.ok) { backoffUntil = Date.now() + 10000; throw { code: 'upstream_error', message: 'HTTP ' + res.status }; }
+  const j = await res.json();
+  const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+  const a = text.indexOf('{'), z = text.lastIndexOf('}');
+  try { return JSON.parse(a >= 0 ? text.slice(a, z + 1) : text); } catch (e) { throw { code: 'invalid_json' }; }
+}
+const sample = async (p, o) => ({ text: JSON.stringify(await gemini(p, o)) });
+sample.json = gemini;
+sample.limits = async () => ({ images: { maxCount: 4 } });
+
+function dictation() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  let rec = null, want = false; const L = { p: [], f: [], s: [] };
+  const emit = (k, v) => L[k].forEach((fn) => { try { fn(v); } catch (e) {} });
+  function make() {
+    rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = true;
+    rec.onstart = () => emit('s', { state: 'listening' });
+    rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); } };
+    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); } };
+    rec.onend = () => { if (want) { setTimeout(() => { try { rec.start(); } catch (er) {} }, 250); } else emit('s', { state: 'idle', reason: 'stopped' }); };
+  }
+  return {
+    start: async () => { want = true; if (!rec) make(); try { rec.start(); } catch (e) {} },
+    stop: async () => { want = false; try { rec && rec.stop(); } catch (e) {} },
+    onPartial: (fn) => L.p.push(fn), onFinal: (fn) => L.f.push(fn), onState: (fn) => L.s.push(fn),
+  };
+}
+const D = dictation();
+window.claude = { use: async (n) => n === 'sample' ? sample : n === 'dictation' ? D : null };
+}
+</script>
+<script>
+{
+/* ================= recipe ================= */
+const SALAD = {
+  name: 'סלט ירקות ולחמניות', chips: ['רטטוי, הבצק תפח?', 'במה להחליף ביצה?'], end: 'בתיאבון', name_en: 'Israeli vegetable salad and bread rolls',
+  dishes: [{ id: 'rolls', name: 'לחמניות', icon: 'rolls' }, { id: 'salad', name: 'סלט ירקות', icon: 'salad' }],
+  steps: [
+    { id: 'r1', dish: 'rolls', active: true, minutes: 3, deps: [], title: 'ממיסים שמרים', sub: 'כף שמרים וכף סוכר בכוס מים פושרים, ומערבבים', art: 'bowl',
+      en: 'Dissolve one tablespoon of yeast and one tablespoon of sugar in a cup of lukewarm water and stir.',
+      camera: { done: 'A cup or bowl with water and dissolved yeast (cloudy, beige liquid) has been stirred and set down.',
+        mistakes: ['Water that is visibly steaming or boiling hot is poured on the yeast (it kills the yeast).'] } },
+    { id: 'r2', dish: 'rolls', active: true, minutes: 3, deps: ['r1'], title: 'מוסיפים קמח ומלח', sub: '500 גרם קמח וכפית מלח לקערה, ואז את מי השמרים', art: 'flour',
+      en: 'Put 500 g flour and a teaspoon of salt in a large bowl, then pour in the yeast water.',
+      camera: { done: 'Flour is in a large bowl and the yeast liquid has been poured in; mixing has started.',
+        missing: { what: 'salt: no salt container, salt shaker or measured salt is anywhere near the bowl, and nothing suggests salt was added',
+          title: 'עוד לא הוספתם מלח לבצק', sub: 'כפית שטוחה של מלח, עכשיו, לפני שלשים', seen: 'המצלמה ראתה קמח ומים בקערה, בלי מלח', voice: 'הוספתי', short: 'חסר מלח' } } },
+    { id: 'r3', dish: 'rolls', active: true, minutes: 8, deps: ['r2'], title: 'לשים את הבצק', sub: '8 דקות, עד שהוא חלק, רך ולא דביק', art: 'knead',
+      en: 'Knead the dough for 8 minutes until it is smooth, soft and not sticky.',
+      camera: { done: 'A single smooth, round ball of dough sits in the bowl or on the counter and the hands have stopped kneading.',
+        mistakes: ['The dough is very wet and sticks heavily to the hands and counter (needs a little flour).', 'The dough is dry, crumbly or cracking (needs a spoon of water).'] } },
+    { id: 'r4', dish: 'rolls', active: false, minutes: 60, deps: ['r3'], title: 'הבצק תופח', status: 'תופח מתחת למגבת', timer: 'בצק', art: 'rolls',
+      en: 'Cover the dough and let it rise until doubled.', rise: { target: 2.0, extend: 10 } },
+    { id: 'r5', dish: 'rolls', active: true, minutes: 6, deps: ['r4'], title: 'מחלקים ל־12 כדורים', sub: 'מניחים בתבנית עם נייר אפייה, עם רווח ביניהם', art: 'rolls',
+      en: 'Divide the dough into 12 balls and place them on a lined baking tray, spaced apart.',
+      camera: { done: 'Around twelve round dough balls are arranged on a baking tray.', mistakes: ['The balls are packed so tightly that they touch each other on the tray.'] } },
+    { id: 'r6', dish: 'rolls', active: false, minutes: 20, deps: ['r5'], title: 'התפחה שנייה', status: 'תופחים בתבנית', timer: 'התפחה', art: 'rolls',
+      en: 'Let the shaped rolls rise a second time.' },
+    { id: 'r6b', dish: 'rolls', active: true, minutes: 1, deps: ['r5'], title: 'מחממים תנור ל־200 מעלות', sub: 'חום עליון ותחתון, שיהיה חם כשהלחמניות מוכנות', art: 'oven',
+      en: 'Preheat the oven to 200 degrees Celsius.', camera: null },
+    { id: 'r7', dish: 'rolls', active: true, minutes: 2, deps: ['r6', 'r6b'], title: 'מורחים ביצה טרופה', sub: 'במברשת, שכבה דקה על כל לחמנייה', art: 'brush',
+      en: 'Brush every roll with a thin layer of beaten egg.', camera: { done: 'The dough balls on the tray look glossy and yellowish from egg wash; the brush has been put down.' } },
+    { id: 'r8', dish: 'rolls', active: false, minutes: 18, deps: ['r7'], title: 'אופים', status: 'בתנור, משחימות', timer: 'תנור', art: 'oven', en: 'Bake for 18 minutes until golden.' },
+    { id: 'r9', dish: 'rolls', active: true, minutes: 1, deps: ['r8'], title: 'מוציאים את הלחמניות', sub: 'עם כפפת תנור, ומניחים על משטח עמיד לחום', art: 'oven',
+      en: 'Take the rolls out of the oven with an oven mitt.', camera: { done: 'A tray of golden-brown baked rolls is out of the oven, resting on the counter or a rack.', hazards: ['hot_no_mitt'] } },
+    { id: 's1', dish: 'salad', active: true, minutes: 3, deps: [], title: 'שוטפים את הירקות', sub: '2 מלפפונים, 3 עגבניות ובצל קטן', art: 'rinse',
+      en: 'Wash 2 cucumbers, 3 tomatoes and a small onion.', camera: { done: 'Washed cucumbers, tomatoes and an onion are on the counter or cutting board, ready to cut.' } },
+    { id: 's2', dish: 'salad', active: true, minutes: 5, deps: ['s1'], title: 'קוצצים מלפפונים', sub: 'לקוביות קטנות, בערך חצי סנטימטר', art: 'knife',
+      en: 'Dice the cucumbers into small cubes of about half a centimetre.',
+      camera: { done: 'The cucumbers are fully cut into small cubes (no whole cucumber left).', mistakes: ['The cucumbers are cut into large chunks or thick rounds instead of small cubes.'], hazards: ['knife_fingers'] } },
+    { id: 's3', dish: 'salad', active: true, minutes: 5, deps: ['s1'], title: 'קוצצים עגבניות', sub: 'לקוביות קטנות, עם הסכין המשוננת', art: 'tomato',
+      en: 'Dice the tomatoes into small cubes.', camera: { done: 'The tomatoes are fully cut into small cubes (no whole tomato left).', hazards: ['knife_fingers'] } },
+    { id: 's4', dish: 'salad', active: true, minutes: 3, deps: ['s1'], title: 'קוצצים בצל', sub: 'דק ככל האפשר, ומוסיפים לקערה עם שאר הירקות', art: 'knife',
+      en: 'Finely chop the onion and add it to the bowl with the other vegetables.', camera: { done: 'Chopped onion has been added to a bowl together with the cut cucumbers and tomatoes.', hazards: ['knife_fingers'] } },
+    { id: 's5', dish: 'salad', active: true, minutes: 2, deps: ['s2', 's3', 's4', 'r7'], title: 'מתבלים את הסלט', sub: '2 כפות שמן זית, חצי לימון וקורט מלח, ממש לפני ההגשה', art: 'bottle',
+      en: 'Dress the salad with 2 tablespoons of olive oil, half a lemon and a pinch of salt, and toss.', camera: { done: 'Oil and lemon have been poured over the salad bowl and the salad has been tossed.' } },
+  ],
+};
+const CHOC = {
+  name: 'כדורי שוקולד', name_en: 'Chocolate balls (no-bake, Israeli style: Petit Beurre biscuits, chocolate ganache, cocoa and coconut)',
+  chips: ['כמה קוקוס לשים?', 'אפשר בלי חמאה?', 'כמה זמן במיקרו?'], end: 'נשמר במקרר עד 6 ימים בקופסה אטומה',
+  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'ganache', name: 'גנאש', icon: 'choc' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  steps: [
+    { id: 'c1', dish: 'base', active: true, minutes: 3, deps: [], title: 'טוחנים את הפתי בר', sub: '2 שרוולים במעבד מזון, בעדינות, ולא עד שזה הופך לחול', art: 'cookie',
+      en: 'Grind 2 sleeves of Petit Beurre biscuits gently in a food processor into coarse crumbs (not into fine sand), then move them to a large bowl.',
+      camera: { done: 'The biscuits are ground into crumbs (small bits are fine) and sit in a large bowl or in the food processor bowl, with no whole biscuits left.',
+        mistakes: ['The biscuits were ground for too long into a fine, sandy powder with no texture at all (technique error: it should be coarse crumbs).'] } },
+    { id: 'c2', dish: 'ganache', active: true, minutes: 2, deps: ['c1'], title: 'שוברים שוקולד לקערה קטנה', sub: '100 גרם שוקולד חלב, 100 גרם מריר, 30 גרם חמאה וחבילת שמנת מתוקה', art: 'choc',
+      en: 'In a small microwave-safe bowl, break 100 g milk chocolate and 100 g dark chocolate, and add 30 g butter and one pack of whipping cream.',
+      camera: { done: 'A small bowl holds broken chocolate pieces together with cream (white liquid) and a piece of butter.',
+        mistakes: ['Only one kind of chocolate is used, or a whole large amount of butter (far more than 30 g, e.g. a whole 200 g block) goes into the bowl (measurement error).'],
+        missing: { what: 'butter: the bowl has chocolate and cream but no piece of butter, and no butter wrapper or butter block is near the bowl',
+          title: 'עוד לא הוספתם חמאה', sub: '30 גרם חמאה לקערה, לפני המיקרו', seen: 'המצלמה רואה שוקולד ושמנת בקערה, בלי חמאה', voice: 'הוספתי', short: 'חסרה חמאה' },
+        hazards: ['microwave_metal'] } },
+    { id: 'c3', dish: 'ganache', active: true, minutes: 3, deps: ['c2'], title: 'ממיסים במיקרו', sub: 'פעימות של 30 שניות, ומערבבים בין פעימה לפעימה, עד שהגנאש חלק', art: 'microwave',
+      en: 'Melt in the microwave in 30-second pulses, stirring between pulses, until a smooth ganache forms.',
+      camera: { done: 'The bowl holds a smooth, glossy, fully melted chocolate ganache with no visible lumps of chocolate.',
+        mistakes: ['The chocolate looks burnt, grainy, dry or separated (oily), which happens when it is heated too long without stirring (temperature error).',
+          'Many unmelted chocolate chunks remain but the person stops and moves on (timing error).'],
+        hazards: ['microwave_metal'] } },
+    { id: 'c4', dish: 'base', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
+      en: 'Pour the ganache over the ground biscuits in the large bowl.',
+      camera: { done: 'Dark chocolate ganache has been poured over the biscuit crumbs in the large bowl.' } },
+    { id: 'c5', dish: 'balls', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
+      en: 'In a cup, stir half a cup of hot water with one heaped tablespoon of cocoa (chocolate drink) powder.',
+      camera: { done: 'A glass or cup holds brown cocoa liquid that has been stirred.',
+        mistakes: ['A full cup or more of water is used instead of half a cup, which will make the mixture too wet (measurement error).'] } },
+    { id: 'c6', dish: 'balls', active: true, minutes: 1, deps: ['c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
+      en: 'Pour the cocoa water over the mixture and stir lightly.',
+      camera: { done: 'The cocoa liquid has been poured onto the biscuit and ganache mixture and lightly mixed in.' } },
+    { id: 'c7', dish: 'balls', active: true, minutes: 3, deps: ['c6'], title: 'מוסיפים ¾ מהקוקוס', sub: 'בערך 75 גרם, ומשאירים רבע בצד לציפוי. מערבבים עד עיסה אחידה', art: 'mix',
+      en: 'Add three quarters of the coconut package (about 75 g, keep a quarter aside for topping) and mix thoroughly into a uniform mass.',
+      camera: { done: 'The mixture is a uniform brown mass with the coconut mixed in, and some coconut is left aside in its package or a small bowl.',
+        mistakes: ['The whole coconut package is emptied into the mixture and nothing is kept aside for the topping (measurement error: only three quarters should go in).',
+          'Dry patches of biscuit or streaks of coconut remain, the mass is not uniform yet (technique error).'] } },
+    { id: 'c8', dish: 'balls', active: true, minutes: 10, deps: ['c7'], title: 'מכדררים כדורים', sub: 'בגודל שאתם רוצים, ומניחים על מגש', art: 'balls',
+      en: 'Roll balls of the desired size and place them on a tray.',
+      camera: { done: 'A tray or plate holds rows of rolled chocolate balls and the bowl is empty or almost empty.',
+        mistakes: ['The balls are very different sizes, some tiny and some huge (technique error).'] } },
+    { id: 'c9', dish: 'balls', active: true, minutes: 1, deps: ['c8'], title: 'מפזרים את הקוקוס הנותר', sub: 'את הרבע ששמרתם, מעל הכדורים', art: 'sprinkle',
+      en: 'Sprinkle the remaining coconut over the balls.',
+      camera: { done: 'The chocolate balls on the tray are sprinkled with white coconut on top.' } },
+    { id: 'c10', dish: 'balls', active: false, minutes: 120, deps: ['c9'], title: 'במקרר', status: 'מתקשים במקרר', timer: 'מקרר', art: 'fridge',
+      en: 'Refrigerate for at least two hours.' },
+  ],
+};
+const CHOC2 = {
+  name: 'כדורי שוקולד מהירים', name_en: 'Quick chocolate balls (broken biscuits, melted chocolate with oil, cocoa-sugar paste, coated in coconut or sprinkles)',
+  chips: ['התערובת יבשה מדי', 'כמה מים להוסיף?', 'במה לצפות?'], end: 'שומרים בקופסה סגורה במקרר או במקפיא. אפשר גם לאכול קפוא',
+  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'choc', name: 'שוקולד', icon: 'choc' }, { id: 'cocoa', name: 'נוזל קקאו', icon: 'cup' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  steps: [
+    { id: 'd1', dish: 'base', active: true, minutes: 3, deps: [], title: 'שוברים את הביסקוויטים', sub: '300 גרם בשקית זיפר סגורה, לחתיכות קטנות ולא לפירורים', art: 'cookie',
+      en: 'Put 300 g biscuits in a closed zip bag (or two sandwich bags) and break them into small pieces, not into crumbs.',
+      camera: { done: 'The biscuits are broken into small pieces (some chunks visible), inside a bag or already in a bowl.',
+        mistakes: ['The biscuits are crushed into fine crumbs or powder instead of small pieces (technique error).', 'The bag is open while hitting it and pieces fly out (preparation error).'] } },
+    { id: 'd2', dish: 'base', active: true, minutes: 1, deps: ['d1'], title: 'מעבירים לקערה גדולה', sub: 'את כל החתיכות מהשקית', art: 'bowl',
+      en: 'Move the broken biscuits into a large bowl.',
+      camera: { done: 'The broken biscuit pieces are in a large bowl.' } },
+    { id: 'd3', dish: 'choc', active: true, minutes: 2, deps: ['d2'], title: 'ממיסים שוקולד עם שמן', sub: '8 קוביות שוקולד (30 גרם) ו־2 כפות שמן קנולה, פעמיים חצי דקה במיקרו, ומערבבים', art: 'microwave',
+      en: 'In a small bowl or cup melt 8 squares of chocolate (30 g) with 2 tablespoons of canola oil in the microwave, twice for 30 seconds, stir, and set aside.',
+      camera: { done: 'A small bowl or cup holds smooth melted chocolate mixed with oil.',
+        mistakes: ['A large amount of oil is poured (far more than 2 tablespoons) (measurement error).', 'The chocolate looks burnt or grainy from heating too long without stirring (temperature error).'],
+        hazards: ['microwave_metal'] } },
+    { id: 'd4', dish: 'cocoa', active: true, minutes: 1, deps: ['d3'], title: 'קקאו וסוכר בכוס', sub: '3 כפות קקאו ו־3 כפות סוכר בכוס של 250 מ"ל, ומערבבים', art: 'cup',
+      en: 'In a 250 ml cup put 3 tablespoons of cocoa and 3 tablespoons of sugar and mix them together.',
+      camera: { done: 'A cup holds a dry brown mixture of cocoa and sugar that has been stirred.' } },
+    { id: 'd5', dish: 'cocoa', active: true, minutes: 2, deps: ['d4'], title: 'מוסיפים מים רותחים, כף אחרי כף', sub: '2 עד 3 כפות, עד שמתקבלת משחה חלקה והסוכר נמס', art: 'cup',
+      en: 'Add boiling water one tablespoon at a time (2-3 tablespoons) and stir until a smooth paste forms and the sugar melts.',
+      camera: { done: 'The cup holds a smooth, thick, dark cocoa paste.',
+        mistakes: ['A lot of boiling water is poured at once instead of spoon by spoon, so it becomes a thin liquid instead of a paste (measurement error).'] } },
+    { id: 'd6', dish: 'cocoa', active: true, minutes: 1, deps: ['d5'], title: 'משלימים לחצי כוס', sub: 'מים או חלב, עד חצי הכוס בדיוק', art: 'cup',
+      en: 'Fill the same cup up to half with water or milk, so all the liquid together is half a cup.',
+      camera: { done: 'The cup is about half full of brown cocoa liquid.',
+        mistakes: ['The cup is filled well above half (almost full), which will make the mixture too wet (measurement error).'] } },
+    { id: 'd7', dish: 'balls', active: true, minutes: 1, deps: ['d2', 'd3', 'd6'], title: 'שופכים הכול על הביסקוויטים', sub: 'את השוקולד המומס ואת חצי כוס הנוזלים', art: 'pour',
+      en: 'Pour the melted chocolate and the half cup of cocoa liquid into the bowl of biscuits.',
+      camera: { done: 'Chocolate and cocoa liquid have been poured over the biscuit pieces in the large bowl.' } },
+    { id: 'd8', dish: 'balls', active: true, minutes: 3, deps: ['d7'], title: 'מערבבים עד שהכול מצופה', sub: 'עד שהשוקולד מכסה את כל הביסקוויטים', art: 'mix',
+      en: 'Mix everything until the chocolate coats all the biscuits. If it is dry, add 2 tablespoons of water gradually; if it is runny, break more biscuits into it.',
+      camera: { done: 'All the biscuit pieces are evenly coated in chocolate, no pale dry biscuit pieces left.',
+        mistakes: ['The mixture is dry and crumbly with pale uncoated biscuits after mixing (fix: add 2 tablespoons of water gradually) (measurement error).',
+          'The mixture is runny and liquid, the pieces swim in chocolate (fix: break more biscuits into it) (measurement error).'] } },
+    { id: 'd9', dish: 'balls', active: true, minutes: 10, deps: ['d8'], title: 'מכדררים ומצפים', sub: 'בידיים רטובות, כדור קטן, ומגלגלים בקוקוס או בסוכריות', art: 'balls',
+      en: 'With wet hands roll small amounts into balls and coat them in a bowl of coconut, sprinkles, ground Lotus or pistachios.',
+      camera: { done: 'A tray or plate holds coated chocolate balls and the mixture bowl is empty or almost empty.',
+        mistakes: ['The person rolls with dry hands and the mixture sticks heavily to the hands (technique error: wet the hands).', 'The balls go to the tray without any coating (preparation error).'] } },
+    { id: 'd10', dish: 'balls', active: false, minutes: 180, deps: ['d9'], title: 'במקרר', status: 'מתקשים במקרר', timer: 'מקרר', art: 'fridge',
+      en: 'Keep in a closed box in the fridge for 3 hours before serving.' },
+  ],
+};
+const RECIPES = { choc: CHOC, choc2: CHOC2, salad: SALAD };
+let recipeId = 'choc';
+try { const v = localStorage.getItem('rt-recipe'); if (RECIPES[v]) recipeId = v; } catch (e) {}
+const RECIPE = RECIPES[recipeId];
+const STEPS = Object.fromEntries(RECIPE.steps.map((s) => [s.id, s]));
+const ORDER = RECIPE.steps.map((s) => s.id);
+const DISHES = Object.fromEntries(RECIPE.dishes.map((d) => [d.id, d]));
+
+const HAZARDS = {
+  knife_fingers: { en: 'The fingertips of the hand holding the food are flat and directly in the path of the knife blade (not curled under like a claw) while cutting.',
+    badge: 'בטיחות', h: 'אצבעות מול הלהב', sub: 'קפלו את קצות האצבעות פנימה, כמו כפה', foot: 'ככה הלהב נשען על פרקי האצבעות ולא חותך אותן', art: 'knife' },
+  knife_edge: { en: 'A knife lies with its handle or blade sticking out past the edge of the counter.',
+    badge: 'בטיחות', h: 'הסכין בולטת מהשיש', sub: 'הזיזו אותה פנימה, הלהב לכיוון הקיר', foot: 'ככה היא לא תיפול ולא תפגע באף אחד', art: 'knife' },
+  microwave_metal: { en: 'A metal bowl, a metal spoon or aluminium foil is going into, or is inside, the microwave.',
+    badge: 'בטיחות', h: 'מתכת במיקרו', sub: 'הוציאו את הכף או את הקערה מהמתכת', foot: 'מתכת במיקרוגל יכולה לייצר ניצוצות ולהזיק למכשיר', art: 'microwave' },
+  hot_no_mitt: { en: 'A hot baking tray or oven rack is being touched with a bare hand, without an oven mitt or towel.',
+    badge: 'זהירות, חם', h: 'תבנית חמה ביד חשופה', sub: 'עצרו. קחו כפפת תנור או מגבת יבשה', foot: 'התבנית ב־200 מעלות, כוויה קורית בשנייה', art: 'oven' },
+  smoke: { en: 'Visible smoke rising from a pan, pot or the oven.',
+    badge: 'משהו מעשן', h: 'עולה עשן', sub: 'בדקו את התנור או המחבת עכשיו', foot: 'אם זה מהתנור: פתחו, הוציאו והורידו חום', art: 'smoke' },
+  handle_out: { en: 'A pan handle sticks out past the edge of the stove or counter.',
+    badge: 'בטיחות', h: 'ידית המחבת בולטת החוצה', sub: 'סובבו אותה פנימה, מעל השיש', foot: 'ככה אף אחד לא ייתקל בה ויפיל מחבת חמה', art: 'pan' },
+};
+
+/* The Qualcomm Interactive Cooking baseline asks two questions per clip: is the step done
+   ("instruction_end") and is there a mistake ("mistake_inference", 5 types). Same wording here. */
+const QUALCOMM_SYSTEM = 'You are an expert cooking assistant who is observing a person cook. You should look out for mistakes made by the person. ';
+const QUALCOMM_MISTAKES = 'Mistakes occur when the person performs actions that deviates from the instruction and DIRECTLY INTERFERES WITH SUCCESSFUL INSTRUCTION COMPLETION. Do not penalize actions that do not directly interfere with instruction completion. Here are some common types of mistakes that you should look out for:\n1. Technique Error: A mistake in how a step is physically performed.\n2. Preparation Error: A setup mistake before executing the step.\n3. Measurement Error: An error in quantity: wrong counts, volumes, weights, or units.\n4. Temperature Error: A mistake in heat level or thermal state.\n5. Timing Error: A mistake in duration, over- or under-doing a step or skipping required rests.\nAssume the recipe step is still in progress. Do not penalize partially completed recipe steps.';
+
+/* ================= helpers ================= */
+const PROJ = location.hash === '#projector';
+const wallBus = 'BroadcastChannel' in window ? new BroadcastChannel('rt-wall') : null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const now = () => Date.now() / 1000;
+const DOUGH = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/6xaJSlACEQAAAAEAABZ/anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFllqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOmUyYTJiN2M2LWVhNTEtNGU1ZS05MGUyLWIxOGRjNDAwZmJmYwAAAAOUanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuWp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoQ8I43dO67Quw0D9ClGuxJQAAAG1jYm9yo2lkYzpmb3JtYXRqaW1hZ2UvanBlZ2ppbnN0YW5jZUlEeCx4bXA6aWlkOmNkMGMzMTU1LTE4MTUtNDg4Ny1hYThlLTAzNjZmNmMzYWQ2MGxyZWxhdGlvbnNoaXBocGFyZW50T2YAAAHianVtYgAAAEFqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmFjdGlvbnMudjIAAAAAGGMyc2itIDJXmLVmQZvB2rMAVfXCAAABmWNib3KiZ2FjdGlvbnOComZhY3Rpb25rYzJwYS5vcGVuZWRqcGFyYW1ldGVyc6FraW5ncmVkaWVudHOBomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDDQf7asU53LL3NmPmnW8WRSMEUMF885yzuGhd4NqTo96RmYWN0aW9ueB1jb20uYW50aHJvcGljLmNsYXVkZS5wcm92aWRlZGpwYXJhbWV0ZXJzoXgfY29tLmFudGhyb3BpYy5vcmlnaW4tY29uZmlkZW5jZWd1bmtub3dua2Rlc2NyaXB0aW9ueGZDbGF1ZGUgcHJvdmlkZWQgdGhpcyBmaWxlIGF0IHRoZSByZXF1ZXN0IG9mIGEgdXNlciBhbmQgbWF5IGhhdmUgY3JlYXRlZCBvciBtb2RpZmllZCB0aGUgZmlsZSBjb250ZW50cy5tc29mdHdhcmVBZ2VudKFkbmFtZWZDbGF1ZGVyYWxsQWN0aW9uc0luY2x1ZGVk9QAAAMhqdW1iAAAAQGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaGFzaC5kYXRhAAAAABhjMnNonc/yNjG25RhG73+Gy5SOVAAAAIBjYm9ypWNhbGdmc2hhMjU2Y3BhZE4AAAAAAAAAAAAAAAAAAGRoYXNoWCD87BZFlAMXLYPfsvtv925o5pWqsWV+76PmhH0SjTH5/WRuYW1lbmp1bWJmIG1hbmlmZXN0amV4Y2x1c2lvbnOBomVzdGFydBRmbGVuZ3RoGRaLAAACPmp1bWIAAAAnanVtZGMyY2wAEQAQgAAAqgA4m3EDYzJwYS5jbGFpbS52MgAAAAIPY2JvcqVjYWxnZnNoYTI1NmlzaWduYXR1cmV4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6ZTJhMmI3YzYtZWE1MS00ZTVlLTkwZTItYjE4ZGM0MDBmYmZjL2MycGEuc2lnbmF0dXJlamluc3RhbmNlSUR4LHhtcDppaWQ6MGJkMjc0NWMtYWY3ZC00NzY1LThhM2YtNDk5NzE3MDMyMjA5cmNyZWF0ZWRfYXNzZXJ0aW9uc4OiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIMNB/tqxTncsvc2Y+adbxZFIwRQwXzznLO4aF3g2pOj3omN1cmx4KnNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuYWN0aW9ucy52MmRoYXNoWCDb6kAdRh/6NWEcWpB/oNHeXainj7swQ2QlCgXi+GikTqJjdXJseClzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guZGF0YWRoYXNoWCCQxc7FXlI9IxaVUvvR7PXgcam6qTqXRDHd0RHKY0uOCnRjbGFpbV9nZW5lcmF0b3JfaW5mb6NkbmFtZW9BbnRocm9waWMgRmlsZXNndmVyc2lvbmUxLjAuMGtzcGVjVmVyc2lvbmUyLjQuMAAAEDhqdW1iAAAAKGp1bWRjMmNzABEAEIAAAKoAOJtxA2MycGEuc2lnbmF0dXJlAAAAEAhjYm9y0oRZAhKiASYYIVkCCjCCAgYwggGNoAMCAQICFEDloAruwjnQvriD+gZCBT1nVRMAMAoGCCqGSM49BAMDMEkxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMS4wLAYDVQQDEyVBbnRocm9waWMgQ29udGVudCBDcmVkZW50aWFscyBSb290IENBMB4XDTI2MDgwNzE4NDM1NloXDTI4MDgwNjE5NDM1NlowRDEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxKTAnBgNVBAMTIEFudGhyb3BpYyBDbGF1ZGUgQ29udGVudCBTaWduaW5nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmHoKa8tQGAUU1TS9QqU5W0Tp2N3XsvlK7BfQt6YWKwEzd2R3/dzKPEUDdCjlLjp9fT+KFjRVnuZ9v0oXvTe3k6NYMFYwDgYDVR0PAQH/BAQDAgeAMBUGA1UdJQQOMAwGCisGAQQBg+heAgEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBTOUeIEgU5kWyP448TPmj6cwddcwjAKBggqhkjOPQQDAwNnADBkAjAxcx0UngF60stVjs5G4T2eiptsBk5mf9oCtfJPAUBl8qs/PEXa8+gk1/X5QJ2DVcYCMHBfXN31YapiSqYvlIWrDVDJKOvXMl+kkz37Wt0PBI8sw486Mq6JeOhT+lRR4b1HCaFjcGFkWQ2eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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';
+
+const ICONS = {
+  rolls: '<path d="M10 40c0-12 10-20 22-20s22 8 22 20v6H10z"/><path d="M22 28c2 4 2 8 0 12M32 26v14M42 28c-2 4-2 8 0 12"/>',
+  rinse: '<path d="M28 6h8v8h-8zM32 14v4"/><path d="M10 32h40l-4 12a6 6 0 0 1-6 4H20a6 6 0 0 1-6-4z"/><path d="M50 34h8"/><path d="M26 22v3M32 21v4M38 22v3M24 54v4M32 54v4M40 54v4"/>',
+  check: '<path d="M14 33l12 12 24-26"/>',
+  mic: '<rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/>',
+  arrow: '<path d="M52 32H12M26 18L12 32l14 14"/>',
+  warn: '<path d="M32 8L4 56h56z"/><path d="M32 26v14M32 48v1"/>',
+  eye: '<path d="M4 32s10-18 28-18 28 18 28 18-10 18-28 18S4 32 4 32z"/><circle cx="32" cy="32" r="8"/>',
+  bell: '<path d="M16 44V30a16 16 0 0 1 32 0v14l5 6H11z"/><path d="M26 54a6 6 0 0 0 12 0"/>',
+  smoke: '<path d="M12 34h40v14a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z"/><path d="M6 34h52"/><path d="M22 26c-4-4 4-6 0-11s4-7 0-10M32 26c-4-4 4-6 0-11M42 26c-4-4 4-6 0-11s4-7 0-10"/>',
+  pan: '<path d="M4 30h30v4a10 10 0 0 1-10 10H14A10 10 0 0 1 4 34z"/><path d="M34 32h26"/><path d="M4 52h40"/>',
+  salt: '<path d="M22 22h20l3 32a4 4 0 0 1-4 4H23a4 4 0 0 1-4-4z"/><path d="M24 22c0-8 3-14 8-14s8 6 8 14"/><path d="M29 14h0M35 14h0M32 11h0"/>',
+  timer: '<circle cx="32" cy="36" r="20"/><path d="M32 36V24M26 8h12M32 8v8"/>',
+  bowl: '<path d="M8 30h48c0 13-11 22-24 22S8 43 8 30z"/><path d="M22 58h20"/><path d="M44 8L36 30"/><path d="M18 24c2-3 6-3 8 0"/>',
+  flour: '<path d="M18 22h28l4 32a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z"/><path d="M20 22c0-5 2-9 5-12h14c3 3 5 7 5 12"/><path d="M26 38h12M26 46h12"/>',
+  knead: '<path d="M8 48c0-14 11-24 24-24s24 10 24 24z"/><path d="M4 48h56"/><path d="M20 38c4-4 9-4 13 0M30 30c4-3 9-2 12 2"/>',
+  oven: '<rect x="8" y="10" width="48" height="46" rx="5"/><path d="M8 22h48"/><rect x="16" y="30" width="32" height="18" rx="3"/><path d="M16 16h2M24 16h2M42 16h6"/>',
+  brush: '<path d="M54 8L34 28"/><path d="M34 28l-6-6-15 15c-4 4-4 11 0 15s11 4 15 0l15-15z"/><path d="M18 44l6 6M24 38l6 6"/>',
+  knife: '<path d="M8 42L40 10c8 8 8 18 0 26L30 46z"/><path d="M30 46L18 58a4 4 0 0 1-6 0l-4-4a4 4 0 0 1 0-6l4-4"/>',
+  tomato: '<circle cx="32" cy="38" r="20"/><path d="M22 18c4 5 16 5 20 0M32 18V8"/>',
+  salad: '<path d="M6 32h52c0 13-12 22-26 22S6 45 6 32z"/><path d="M14 32c0-8 6-12 12-10 2-6 10-8 14-2 6-2 12 4 10 12"/><path d="M22 58h20"/>',
+  cookie: '<rect x="10" y="16" width="44" height="32" rx="4"/><path d="M18 24h0M26 24h0M34 24h0M42 24h0M18 40h0M26 40h0M34 40h0M42 40h0M22 32h20"/>',
+  choc: '<rect x="14" y="8" width="36" height="48" rx="3"/><path d="M14 24h36M14 40h36M32 8v48"/>',
+  microwave: '<rect x="6" y="12" width="52" height="40" rx="5"/><rect x="12" y="18" width="30" height="28" rx="3"/><path d="M50 20v2M50 28v2M50 40h0"/>',
+  pour: '<path d="M10 14l18 10-4 8-18-10z"/><path d="M24 30c4 4 4 10 2 14"/><path d="M12 46h40c0 8-8 12-20 12s-20-4-20-12z"/>',
+  cup: '<path d="M16 14h32l-4 40a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z"/><path d="M18 28h28"/><path d="M40 6L32 36"/>',
+  mix: '<path d="M8 30h48c0 13-11 22-24 22S8 43 8 30z"/><path d="M22 58h20"/><path d="M46 6L32 34"/><path d="M18 24c4 2 8-2 12 0s8 2 12 0"/>',
+  balls: '<circle cx="18" cy="34" r="8"/><circle cx="36" cy="34" r="8"/><circle cx="27" cy="20" r="8"/><path d="M4 48h56"/>',
+  sprinkle: '<circle cx="20" cy="44" r="9"/><circle cx="42" cy="44" r="9"/><path d="M24 8v4M32 12v4M40 8v4M28 22v4M36 22v4"/>',
+  fridge: '<rect x="14" y="6" width="36" height="52" rx="4"/><path d="M14 26h36M20 14v6M20 32v10"/>',
+  bottle: '<path d="M27 6h10v8l4 8v30a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6V22l4-8z"/><path d="M23 32h18"/>',
+  camera: '<path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/>',
+};
+const icon = (n, cls = '', sw = 3.6) => `<svg class="${cls}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ICONS.bowl}</svg>`;
+function ring(frac) {
+  const r = 19, c = 2 * Math.PI * r;
+  return `<svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="${r}" fill="none" stroke="var(--track)" stroke-width="6"/><circle cx="23" cy="23" r="${r}" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c * Math.max(0, Math.min(1, frac))} ${c}" transform="rotate(-90 23 23)"/></svg>`;
+}
+
+/* ================= planner: one cook, passive steps run alone, longest chain first ================= */
+function tails(dur) {
+  const kids = Object.fromEntries(ORDER.map((s) => [s, []]));
+  ORDER.forEach((s) => STEPS[s].deps.forEach((d) => kids[d].push(s)));
+  const memo = {};
+  const tail = (s) => memo[s] ?? (memo[s] = dur[s] + Math.max(0, ...kids[s].map(tail)));
+  ORDER.forEach(tail);
+  return memo;
+}
+function plan(done, running, dur, current, curLeft) {
+  const tail = tails(dur), fin = {}, pend = {};
+  Object.keys(done).forEach((s) => (fin[s] = 0));
+  Object.assign(pend, running);
+  let t = 0; const seq = [];
+  const pending = ORDER.filter((s) => !(s in done) && !(s in running) && s !== current);
+  if (current) { seq.push({ id: current, start: 0, end: curLeft }); t = curLeft; fin[current] = t; }
+  const settle = (at) => {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const s of [...pending]) {
+        if (STEPS[s].active || !STEPS[s].deps.every((d) => d in fin)) continue;
+        pend[s] = Math.max(0, ...STEPS[s].deps.map((d) => fin[d])) + dur[s];
+        pending.splice(pending.indexOf(s), 1); changed = true;
+      }
+      for (const [s, e] of Object.entries(pend)) if (!(s in fin) && e <= at) { fin[s] = e; changed = true; }
+    }
+  };
+  for (let g = 0; g < 5000 && (pending.length || Object.keys(pend).some((s) => !(s in fin))); g++) {
+    settle(t);
+    const ready = pending.filter((s) => STEPS[s].active && STEPS[s].deps.every((d) => d in fin));
+    if (ready.length) {
+      ready.sort((a, b) => tail[b] - tail[a] || ORDER.indexOf(a) - ORDER.indexOf(b));
+      const s = ready[0];
+      seq.push({ id: s, start: t, end: t + dur[s] }); t += dur[s]; fin[s] = t;
+      pending.splice(pending.indexOf(s), 1); continue;
+    }
+    const waits = Object.entries(pend).filter(([s]) => !(s in fin)).map(([, e]) => e);
+    if (!waits.length) break;
+    t = Math.max(t, Math.min(...waits));
+  }
+  return { seq, total: Math.max(t, 0, ...Object.values(pend)) };
+}
+
+/* ================= Hebrew voice commands ================= */
+const WAKE = ['רטטוי', 'ראטטוי', 'רטטואי', 'רטטויי', 'רטטו', 'ratatouille'];
+const NUMS = { 'דקה': 1, 'אחת': 1, 'אחד': 1, 'שתיים': 2, 'שתי': 2, 'שניים': 2, 'שני': 2, 'שלוש': 3, 'שלושה': 3, 'ארבע': 4, 'ארבעה': 4, 'חמש': 5, 'חמישה': 5, 'שש': 6, 'שישה': 6, 'שבע': 7, 'שבעה': 7, 'שמונה': 8, 'תשע': 9, 'תשעה': 9, 'עשר': 10, 'עשרה': 10, 'חמש עשרה': 15, 'רבע שעה': 15, 'עשרים': 20, 'חצי שעה': 30, 'שלושים': 30, 'ארבעים': 40, 'שעה': 60 };
+const W = {
+  next: ['סיימתי', 'סיימנו', 'גמרתי', 'גמרנו', 'הבא', 'השלב הבא', 'מוכן', 'עשיתי', 'סיים'],
+  start: ['מתחילים', 'בוא נתחיל', 'בואו נתחיל', 'נתחיל', 'יאללה'],
+  handled: ['טיפלתי', 'טופל', 'הכל בסדר', 'הכול בסדר', 'בסדר', 'סגור', 'תסגור', 'הבנתי', 'אוקיי', 'תודה'],
+  added: ['הוספתי', 'כבר הוספתי', 'שמתי', 'כבר שמתי'],
+  skip: ['בלי מלח', 'בלי זה', 'לא צריך', 'דלג', 'תדלג'],
+  repeat: ['חזור', 'תחזור', 'שוב', 'מה עכשיו', 'מה עושים', 'מה עושים עכשיו', 'לא שמעתי', 'עוד פעם'],
+};
+const norm = (t) => t.replace(/[\u0591-\u05C7]/g, '').replace(/["'׳״.,!?;:()\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const has = (t, words) => words.some((w) => new RegExp(`(^|\\s)ו?${reEsc(w)}($|\\s)`).test(t));
+function minutesIn(t) {
+  const m = t.match(/(\d+(?:\.\d+)?)/);
+  if (m) return Math.max(1, Math.round(+m[1]));
+  for (const p of Object.keys(NUMS).sort((a, b) => b.length - a.length)) if (new RegExp(`(^|\\s)ו?ל?${p}($|\\s)`).test(t)) return NUMS[p];
+  return null;
+}
+function parse(text) {
+  const t = norm(text);
+  if (!t) return { cmd: 'none' };
+  const woke = WAKE.some((w) => t.startsWith(w) || t.includes(' ' + w));
+  let body = t; WAKE.forEach((w) => (body = body.split(w).join(' '))); body = body.replace(/\s+/g, ' ').trim();
+  if (body.includes('טיימר')) {
+    const m = minutesIn(body);
+    if (m) { const l = body.match(/(?:דקות|דקה|שעה)\s+(?:ל|של|בשביל\s+)?(\S.*)$/); return { cmd: 'timer', minutes: m, label: (l ? l[1].trim() : '').slice(0, 14) || 'טיימר' }; }
+  }
+  if (/(^|\s)עוד\s/.test(body) && /דק|שעה|\d/.test(body)) return { cmd: 'snooze', minutes: minutesIn(body) || 5 };
+  if (has(body, ['מצב בהיר'])) return { cmd: 'mode', value: 'light' };
+  if (has(body, ['מצב כהה'])) return { cmd: 'mode', value: 'dark' };
+  if (body.split(' ').length <= 4) for (const k of ['added', 'skip', 'handled', 'start', 'next', 'repeat']) if (has(body, W[k])) return { cmd: k };
+  if (woke && body) return { cmd: 'ask', question: body };
+  return { cmd: 'none' };
+}
+
+/* ================= sound ================= */
+let actx = null;
+function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume().catch(() => {}); return actx; }
+function tone(freq, start, dur, gain = 0.18, type = 'sine') {
+  const a = audio(), o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(a.destination);
+  const t = a.currentTime + start;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+const CHIMES = {
+  heard: () => tone(1320, 0, 0.09, 0.08),
+  ok: () => { tone(660, 0, 0.18); tone(990, 0.1, 0.28); },
+  info: () => tone(784, 0, 0.25, 0.12),
+  attn: () => { tone(880, 0, 0.35); tone(1175, 0.18, 0.5); },
+  danger: () => { for (let i = 0; i < 3; i++) { tone(740, i * 0.32, 0.18, 0.25, 'square'); tone(988, i * 0.32 + 0.14, 0.16, 0.22, 'square'); } },
+};
+const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
+
+let tts = null, talkOn = true, speakingUntil = 0;
+const queue = []; let speaking = false;
+function say(text, ch = 'info') { chime(ch); if (!talkOn || !text) return; queue.push({ text, ch }); if (!speaking) nextSpeech(); }
+async function nextSpeech() {
+  const m = queue.shift(); if (!m) { speaking = false; return; }
+  speaking = true; speakingUntil = Infinity;
+  await new Promise((r) => setTimeout(r, m.ch === 'danger' ? 950 : 380));
+  let ok = false;
+  if (tts) { try { await tts.speak(m.text.slice(0, 1900), { language: 'he' }); ok = true; } catch (e) { if (e && e.code === 'not_granted') tts = null; } }
+  if (!ok) await browserSay(m.text);
+  speakingUntil = Date.now() + 700;
+  nextSpeech();
+}
+function browserSay(text) {
+  return new Promise((done) => {
+    if (!('speechSynthesis' in window)) return done();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL';
+    const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('he'));
+    if (v) u.voice = v;
+    const t = setTimeout(done, 15000);
+    u.onend = u.onerror = () => { clearTimeout(t); done(); };
+    speechSynthesis.speak(u);
+  });
+}
+
+/* ================= state ================= */
+let S;
+const fresh = () => ({ started: false, finished: false, done: {}, running: {}, userTimers: [], current: null, since: 0,
+  alert: null, pop: null, toast: null, heard: null, mode: 'dark', pace: 1, seen: '', seenOk: null, suppress: {},
+  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId });
+let photo = null, photoAt = 0, riseRef = null;
+
+const dur = (s) => STEPS[s].minutes * 60 / (STEPS[s].active ? 1 : S.pace);
+const depsDone = (s) => STEPS[s].deps.every((d) => d in S.done);
+function makePlan() {
+  const t = now();
+  const running = Object.fromEntries(Object.entries(S.running).map(([s, r]) => [s, Math.max(0, r.ends - t)]));
+  const left = S.current ? Math.max(30, dur(S.current) - (t - S.since)) : 0;
+  return plan(S.done, running, Object.fromEntries(ORDER.map((s) => [s, dur(s)])), S.current, left);
+}
+function readyNow() {
+  return makePlan().seq.map((i) => i.id).filter((s) => s !== S.current && !(s in S.done) && STEPS[s].active && depsDone(s));
+}
+const dishSteps = (d) => ORDER.filter((s) => STEPS[s].dish === d);
+const suppressed = (k) => (S.suppress[k] || 0) > now();
+function note(text) { S.log.push({ t: Date.now(), text }); if (S.log.length > 300) S.log.shift(); drawLog(); }
+function qlog(kind, text) { S.qlog.push({ kind, text, t: Math.round((now() - S.t0) * 10) / 10 }); }
+const toast = (text, sec = 6) => (S.toast = { text, until: now() + sec });
+
+function start() {
+  const keep = { mode: S.mode, pace: S.pace };
+  S = Object.assign(fresh(), keep);
+  S.started = true; note('מתחילים לבשל'); advance(true);
+}
+function beginStep(sid, announce = true) {
+  S.current = sid; S.since = now(); S.seen = ''; S.seenOk = null; S.coach = '';
+  const s = STEPS[sid];
+  qlog('Instruction', s.en); note(`שלב חדש: ${s.title}`);
+  if (announce) say(`${s.title}. ${s.sub || ''}`);
+}
+function advance(announce = true) {
+  startPassives();
+  if (ORDER.every((s) => s in S.done)) {
+    S.current = null;
+    if (!S.finished) { S.finished = true; note('הכול מוכן'); say(`הכול מוכן. ${RECIPE.end}.`, 'attn'); }
+    return render();
+  }
+  const r = readyNow();
+  if (r.length) beginStep(r[0], announce);
+  else {
+    S.current = null;
+    const w = nextPassive();
+    if (announce && w) say(`אפשר לנוח רגע. ${STEPS[w[0]].title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות.`);
+  }
+  render();
+}
+function nextPassive() {
+  const ids = Object.keys(S.running); if (!ids.length) return null;
+  const s = ids.sort((a, b) => S.running[a].ends - S.running[b].ends)[0];
+  return [s, S.running[s].ends - now()];
+}
+function startPassives() {
+  for (const s of ORDER) {
+    const st = STEPS[s];
+    if (st.active || s in S.done || s in S.running || !depsDone(s)) continue;
+    const total = dur(s);
+    S.running[s] = { ends: now() + total, total, started: now() };
+    qlog('Instruction', st.en); note(`טיימר התחיל: ${st.timer} (${mmss(total)})`);
+    if (st.rise) { riseRef = null; S.photoFor = 'dough'; toast('צלמו את הבצק עכשיו, כדי שאוכל להשוות אחר כך', 10); }
+  }
+}
+function completeCurrent(source, quiet = false) {
+  const sid = S.current; if (!sid) return;
+  const s = STEPS[sid];
+  S.done[sid] = now(); S.seen = '';
+  qlog('Success', 'Good job!');
+  note(`סיימתם: ${s.title}${source === 'camera' ? ' (המצלמה זיהתה)' : ''}`);
+  toast((source === 'camera' ? 'המצלמה ראתה שסיימתם: ' : 'סיימתם: ') + s.title);
+  S.current = null;
+  if (S.alert && S.alert.step === sid) S.alert = null;
+  startPassives();
+  const n = readyNow();
+  if (n.length) {
+    beginStep(n[0], false);
+    const ns = STEPS[n[0]];
+    if (!quiet) say(`${source === 'camera' ? 'יפה. ' : ''}עכשיו: ${ns.title}. ${ns.sub || ''}`, 'ok');
+    render();
+  } else advance(true);
+}
+function finishPassive(sid) {
+  delete S.running[sid];
+  S.done[sid] = now(); qlog('Success', 'Good job!');
+  note(`הטיימר הסתיים: ${STEPS[sid].timer}`);
+  startPassives();
+  if (ORDER.every((s) => s in S.done)) return advance();
+  const waiting = ORDER.filter((x) => STEPS[x].active && !(x in S.done) && STEPS[x].deps.includes(sid) && depsDone(x));
+  if (!waiting.length) { if (!S.current && !S.alert) advance(); return render(); }
+  timerDoneAlert(sid, waiting[0]); render();
+}
+function timerDoneAlert(passive, nxt) {
+  const p = STEPS[passive], n = STEPS[nxt];
+  let foot = 'אין מה לחכות, זה השלב הבא';
+  if (S.current && S.current !== nxt) { const c = STEPS[S.current]; foot = `${DISHES[c.dish].name}: נחזור ל${c.title} כשתסיימו`; }
+  const doughTip = p.rise && riseRef ? 'רוצים לבדוק? צלמו את הבצק ושאלו "רטטוי, הבצק תפח?"' : 'הטיימר הסתיים';
+  S.alert = { kind: 'timer_done', level: 'attn', step: nxt, passive, badge: ['bell', 'הטיימר נגמר'], src: `טיימר ${p.timer} · 00:00`,
+    h: n.title, sub: n.sub || '', cam: doughTip, art: n.art || 'timer', foot,
+    voices: ['אמרו "מתחילים"', 'אמרו "עוד 5 דקות"'], dish: [n.dish, 'attn', 'מוכן לשלב הבא'], timer: [passive, 'done'] };
+  say(`הטיימר של ה${p.timer} נגמר. ${n.title}.`, 'attn');
+}
+function acceptTimerDone() {
+  const a = S.alert; S.alert = null; S.pop = null;
+  if (a.step in S.done) return advance();
+  if (S.current !== a.step) beginStep(a.step, false);
+  const n = STEPS[a.step];
+  say(`עכשיו: ${n.title}. ${n.sub || ''}`, 'ok'); render();
+}
+function userTimerDone(t) {
+  if (t.resume) {
+    S.userTimers = S.userTimers.filter((x) => x !== t);
+    const passive = STEPS[t.resume].deps.find((d) => !STEPS[d].active) || STEPS[t.resume].deps[0];
+    timerDoneAlert(passive, t.resume); return;
+  }
+  S.alert = { kind: 'user_timer', level: 'attn', timerId: t.id, badge: ['bell', 'הטיימר נגמר'], src: `טיימר ${t.name}`,
+    h: `נגמר הטיימר: ${t.name}`, sub: 'בדקו מה שצריך ואמרו טיפלתי', cam: '', art: 'timer', foot: 'אפשר גם "עוד 5 דקות"',
+    voices: ['אמרו "טיפלתי"'], timer: [t.id, 'done'] };
+  say(`נגמר הטיימר: ${t.name}.`, 'attn');
+}
+function addTimer(secs, name, resume = null) {
+  const id = 'u' + Date.now();
+  S.userTimers.push({ id, name, ends: now() + secs, total: secs, done: false, isNew: true, created: now(), resume });
+  return id;
+}
+
+/* ---------- voice commands ---------- */
+function onVoice(text, typed = false) {
+  const c = parse(text);
+  if (c.cmd === 'none') {
+    if (sample && norm(text).split(' ').length >= 2) return understand(text, typed);
+    $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">לא הבנתי. נסו "סיימתי", "טיפלתי" או "עוד 5 דקות"</span>`; return;
+  }
+  audio(); chime('heard');
+  S.heard = { text: text.trim(), until: now() + 4 };
+  $('heard').innerHTML = `${typed ? 'הקלדתם' : 'שמעתי'}: <b>"${esc(text.trim())}"</b>`;
+  note(`${typed ? 'הקלדתם' : 'שמעתי'}: "${text.trim()}"`);
+  CMD[c.cmd](c); render();
+}
+const CMD = {
+  start() {
+    if (!S.started) return start();
+    if (S.alert && S.alert.kind === 'timer_done') return acceptTimerDone();
+    if (S.pop) { S.pop = null; if (!S.current) advance(); return; }
+    if (!S.current) advance();
+  },
+  next() {
+    if (!S.started) return start();
+    if (S.alert) {
+      if (S.alert.kind === 'timer_done') return acceptTimerDone();
+      if (S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו טיפלתי.', 'danger');
+      S.alert = null;
+    }
+    S.pop = null;
+    if (S.current) completeCurrent('voice');
+    else { const w = nextPassive(); if (w) say(`עוד לא. ${STEPS[w[0]].title}, עוד ${mmss(w[1])}.`); }
+  },
+  handled() {
+    const a = S.alert;
+    if (a) {
+      if (a.kind === 'timer_done') return acceptTimerDone();
+      const key = { hazard: `hz:${a.hazard}`, mistake: `m:${a.step}:${a.mtype}`, missing: `m:${a.step}:missing` }[a.kind];
+      if (key) S.suppress[key] = now() + (a.kind === 'missing' ? 1e6 : 90);
+      if (a.kind === 'user_timer') S.userTimers = S.userTimers.filter((t) => t.id !== a.timerId);
+      S.alert = null; toast('מעולה, ממשיכים'); say('מעולה.', 'ok');
+    } else S.pop = null;
+  },
+  added() { CMD.handled(); },
+  skip() { CMD.handled(); },
+  repeat() {
+    if (S.alert) say(`${S.alert.h}. ${S.alert.sub}`, S.alert.level);
+    else if (S.current) say(`${STEPS[S.current].title}. ${STEPS[S.current].sub || ''}`);
+    else if (!S.started) say('אמרו מתחילים כדי להתחיל לבשל.');
+    else { const w = nextPassive(); if (w) say(`מחכים: ${STEPS[w[0]].title}, עוד ${mmss(w[1])}.`); }
+  },
+  snooze({ minutes }) {
+    const secs = minutes * 60;
+    if (S.alert && S.alert.kind === 'timer_done') {
+      const sid = S.alert.step, label = STEPS[S.alert.passive].timer;
+      S.alert = null;
+      if (S.current === sid) { S.current = null; advance(false); }
+      addTimer(secs / S.pace, label, sid);
+      toast(`בסדר, עוד ${minutes} דקות ל${label}`); say(`בסדר, אזכיר בעוד ${minutes} דקות.`, 'ok'); return;
+    }
+    if (S.alert && S.alert.kind === 'user_timer') {
+      const t = S.userTimers.find((x) => x.id === S.alert.timerId); S.alert = null;
+      if (t) Object.assign(t, { ends: now() + secs, total: secs, done: false });
+      toast(`הוספתי ${minutes} דקות`); return;
+    }
+    if (S.pop && S.pop.kind === 'dough') S.pop = null;
+    const w = nextPassive();
+    if (w) {
+      const r = S.running[w[0]]; r.ends += secs / S.pace; r.total += secs / S.pace;
+      toast(`הוספתי ${minutes} דקות לטיימר ${STEPS[w[0]].timer}`); say(`הוספתי ${minutes} דקות.`, 'ok');
+    }
+  },
+  timer({ minutes, label }) {
+    addTimer(minutes * 60, label);
+    toast(label !== 'טיימר' ? `הפעלתי טיימר ${mmss(minutes * 60)} ל${label}` : `הפעלתי טיימר ${mmss(minutes * 60)}`);
+    note(`טיימר חדש: ${label}, ${minutes} דקות`); say(`הפעלתי טיימר ל${minutes} דקות.`, 'ok');
+  },
+  mode({ value }) { S.mode = value; },
+  ask({ question }) { answer(question); },
+};
+
+/* ================= Claude: looking at photos and answering ================= */
+let sample = null, canImages = false, busy = false;
+const ERR = { no_key: 'צריך להדביק מפתח Gemini', bad_key: 'המפתח לא תקין', not_granted: 'אין הרשאה', rate_limited: 'יותר מדי בקשות. נסו שוב בעוד דקה', session_expired: 'צריך מפתח חדש', image_rejected: 'התמונה לא התקבלה. נסו צילום אחר', images_unavailable: 'שליחת תמונות לא זמינה כאן' };
+const errText = (e) => ERR[e && e.code] || 'לא הצלחתי לקבל תשובה. נסו שוב';
+
+function recipeContext() {
+  return [`Recipe: ${RECIPE.name} (${RECIPE.name_en})`, ...ORDER.map((s) => {
+    const st = STEPS[s], status = s in S.done ? 'done' : s === S.current ? 'NOW' : s in S.running ? `running, ${mmss(S.running[s].ends - now())} left` : 'todo';
+    return `- [${status}] ${DISHES[st.dish].name}: ${st.title}. ${st.sub || ''} (${st.en})`;
+  })].join('\n');
+}
+
+async function checkStep(blob, frames = null, live = false) {
+  const sid = S.current, st = STEPS[sid], cam = st.camera || {};
+  const hz = (cam.hazards || []).concat(['knife_edge', 'smoke', 'handle_out']).filter((v, i, a) => a.indexOf(v) === i);
+  const ahead = makePlan().seq.map((i) => i.id).filter((x) => x !== sid && !(x in S.done) && STEPS[x].active && STEPS[x].camera).slice(0, 3);
+  const prompt = QUALCOMM_SYSTEM + `The person is cooking: ${RECIPE.name_en}.\n` +
+    `Current recipe step (id ${sid}): "${st.en}"\nWhat the scene looks like when this step is done: ${cam.done || 'not specified'}\n` +
+    (cam.mistakes ? `Mistakes to watch for in this step:\n${cam.mistakes.map((m) => '- ' + m).join('\n')}\n` : '') +
+    (cam.missing ? `Missing-ingredient check: report mistake_type "missing" only if this is clearly true: ${cam.missing.what}\n` : '') +
+    (ahead.length ? `Next steps of the recipe: ${ahead.map((x) => `${x} = ${STEPS[x].en}`).join(' | ')}\n` : '') +
+    `Safety hazards to report if clearly visible (ids): ${hz.map((h) => `${h} = ${HAZARDS[h].en}`).join('; ')}\n\n` +
+    QUALCOMM_MISTAKES + '\n\n' +
+    (frames ? `The ${frames.length} images are frames, in time order, ` + (live ? 'from the camera that watches the counter (about 1.5 seconds apart). ' : 'from a short video the cook recorded. ') + 'The last frame shows the latest state.'
+      : 'The image is one photo of the kitchen counter taken by the cook.') +
+    ' Answer: has the person completed the current recipe step, and is the person making a mistake? ' +
+    (live ? 'The step may still be in progress; say step_done true when the done state is visible or the person has clearly moved on from this step. '
+      : 'If what you see matches the done state reasonably well, say step_done true. ') +
+    'If the frames clearly show the person already doing one of the NEXT steps, put that step id in seen_step. Report a mistake only when it is clearly visible.\n' +
+    'Also act like a chef standing next to the cook: in comment_he give a short spoken comment about what you see right now, praise when it is done well ("יפה, הפירורים בדיוק בגודל הנכון") or a tip when something could be better. Leave it empty only if nothing relevant is visible.\n' +
+    'Reply with only one JSON object, no other text:\n' +
+    '{"seen_he": "what you see, Hebrew, max 8 words", "step_done": true|false, "step_done_reason": "short English", "seen_step": "id of a next step being done, or empty", "mistake": true|false, ' +
+    '"mistake_type": "none|technique|preparation|measurement|temperature|timing|missing", "mistake_title_he": "Hebrew, max 5 words, what is wrong", ' +
+    '"mistake_fix_he": "Hebrew, max 9 words, what to do now, addressed to the cook in plural", "mistake_seen_he": "Hebrew, max 9 words, what in the image shows it", ' +
+    '"hazards": ["ids from the list, or empty"], "confidence": 0.0-1.0, "comment_he": "Hebrew, plural, max 12 words, positive or corrective, or empty"}';
+  return sample.json(prompt, { images: frames || [blob], cache: false });
+}
+async function checkRise(ref, cur) {
+  const prompt = 'Two photos of the same bowl of bread dough. The FIRST image was taken when the dough started rising, the SECOND now. ' +
+    'Estimate how many times larger the dough volume is now compared with the first photo (1.0 means no change, 2.0 means doubled). ' +
+    'Reply with only one JSON object: {"dough_visible": true|false, "rise_factor": number, "seen_he": "Hebrew, max 8 words"}';
+  return sample.json(prompt, { images: [ref, cur], cache: false });
+}
+
+async function onPhoto(blob, frames = null) {
+  if (!blob) return;
+  audio();
+  photo = blob; photoAt = now();
+  $('thumb').src = URL.createObjectURL(blob);
+  if (!sample) { $('shotRes').textContent = 'בדיקת תמונות לא זמינה בתצוגה הזו. הדביקו מפתח Gemini למעלה.'; return; }
+  if (!canImages) { $('shotRes').textContent = 'הדביקו מפתח Gemini כדי שהמצלמה תבין מה היא רואה.'; return; }
+  if (busy) { $('shotRes').textContent = 'עוד בודקת את התמונה הקודמת…'; return; }
+  const riseStep = ORDER.find((s) => STEPS[s].rise && s in S.running);
+  try {
+    busy = true;
+    if (S.photoFor === 'dough' && riseStep) {
+      if (!riseRef) {
+        riseRef = blob; S.photoFor = 'step';
+        $('shotRes').innerHTML = '<b>שמרתי את תמונת הבצק.</b> כשהטיימר ייגמר, או כשתרצו, צלמו שוב ושאלו "רטטוי, הבצק תפח?".';
+        note('נשמרה תמונת בצק לפני התפיחה'); toast('שמרתי תמונה של הבצק'); say('שמרתי תמונה של הבצק.', 'ok'); render(); return;
+      }
+      S.photoFor = 'step';
+      await doughVerdict(riseStep, blob, S.pendingAsk || 'האם הבצק תפח מספיק?');
+      S.pendingAsk = null; return;
+    }
+    if (S.photoFor === 'dough' && !riseStep) S.photoFor = 'step';
+    if (!S.current || !STEPS[S.current].camera) {
+      $('shotRes').textContent = S.current ? 'את השלב הזה המצלמה לא בודקת. אמרו "סיימתי" כשמוכן.' : 'אין שלב פעיל לבדוק כרגע.';
+      return;
+    }
+    const sid = S.current;
+    $('shotRes').innerHTML = '<b>בודקת את התמונה…</b> זה לוקח כמה שניות.';
+    S.seen = 'בודקת את התמונה…'; render();
+    const t0 = Date.now();
+    const r = await checkStep(blob, frames);
+    if (S.current !== sid) return;
+    applyCheck(sid, r || {}, (Date.now() - t0) / 1000);
+  } catch (e) {
+    S.seen = '';
+    $('shotRes').textContent = errText(e);
+    if (e && (e.code === 'not_granted' || e.code === 'images_unavailable')) canImages = false;
+    note('בדיקת תמונה נכשלה: ' + ((e && e.code) || 'שגיאה'));
+    render();
+  } finally { busy = false; }
+}
+
+const streak = { done: 0, m: ['', 0], hz: {}, jump: ['', 0] };
+let lastComment = { text: '', at: 0 };
+function applyCheck(sid, r, secs, live = false) {
+  const conf = +r.confidence || 0, file = live && typeof fromFile === 'function' && fromFile();
+  S.seen = String(r.seen_he || '').replace(/\.$/, '').slice(0, 80);
+  S.seenOk = !r.mistake;
+  const comment = String(r.comment_he || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (comment) S.coach = comment;
+  const hz = (r.hazards || []).filter((h) => HAZARDS[h] && !suppressed('hz:' + h));
+  const MT = { technique: 'טכניקה', preparation: 'הכנה', measurement: 'כמות', temperature: 'חום', timing: 'זמן', missing: 'חסר משהו' };
+  $('shotRes').innerHTML = `<b>המצלמה רואה:</b> ${esc(S.seen)}${comment ? `<br><b>משוב:</b> ${esc(comment)}` : ''}<br>שלב הושלם: <b>${r.step_done ? 'כן' : 'עוד לא'}</b> · טעות: <b>${r.mistake ? esc(MT[r.mistake_type] || r.mistake_type) : 'אין'}</b>${hz.length ? ' · <b>סכנה</b>' : ''} · ביטחון ${Math.round(conf * 100)}% · ${secs.toFixed(1)} שנ׳`;
+  note(`המצלמה: ${S.seen}${r.step_done ? ' · השלב הושלם' : ''}${r.mistake ? ' · ' + r.mistake_type : ''}`);
+  const need = live && !file ? 2 : 1;
+  // 1. safety first
+  for (const h of Object.keys(streak.hz)) if (!hz.includes(h)) streak.hz[h] = 0;
+  hz.forEach((h) => (streak.hz[h] = (streak.hz[h] || 0) + 1));
+  const hzOn = hz.find((h) => streak.hz[h] >= need);
+  if (hzOn && conf >= 0.4) { streak.hz = {}; raiseHazard(sid, hzOn); return render(); }
+  // 2. the cook already moved on to a later step: finish everything up to it
+  const jump = typeof r.seen_step === 'string' && STEPS[r.seen_step] && !(r.seen_step in S.done) && r.seen_step !== sid ? r.seen_step : '';
+  streak.jump = jump && conf >= 0.5 ? [jump, streak.jump[0] === jump ? streak.jump[1] + 1 : 1] : ['', 0];
+  if (streak.jump[1] >= need) {
+    streak.jump = ['', 0]; streak.done = 0;
+    for (let g = 0; g < 12 && S.current && S.current !== jump && !(jump in S.done); g++) completeCurrent('camera', true);
+    if (S.current !== jump && !(jump in S.done) && STEPS[jump].deps.every((d) => d in S.done)) beginStep(jump, false);
+    say(`${comment ? comment + '. ' : ''}ראיתי שעברתם ל${STEPS[jump].title}.`, 'ok');
+    return render();
+  }
+  // 3. step finished: move on by itself
+  streak.done = r.step_done && conf >= 0.45 ? streak.done + 1 : 0;
+  if (streak.done >= need && now() - S.since > (live && !file ? 8 : 0)) {
+    streak.done = 0;
+    if (comment) { lastComment = { text: comment, at: Date.now() }; say(comment, 'ok'); }
+    completeCurrent('camera'); return;
+  }
+  // 4. mistakes
+  const mt = r.mistake_type || 'none';
+  streak.m = r.mistake && mt !== 'none' && conf >= 0.55 ? [mt, streak.m[0] === mt ? streak.m[1] + 1 : 1] : ['', 0];
+  if (streak.m[1] >= need && !suppressed(`m:${sid}:${mt}`) && !(S.alert && S.alert.step === sid)) { streak.m = ['', 0]; raiseMistake(sid, mt, r); return render(); }
+  // 5. unasked feedback, positive or corrective, not too often and never the same twice
+  if (comment && !S.alert && comment !== lastComment.text && Date.now() - lastComment.at > (live ? 9000 : 0)) {
+    lastComment = { text: comment, at: Date.now() }; say(comment, 'info');
+  }
+  render();
+}
+function raiseHazard(sid, h) {
+  const t = HAZARDS[h];
+  S.alert = { kind: 'hazard', hazard: h, level: 'danger', step: sid, badge: ['warn', t.badge], src: 'המצלמה זיהתה',
+    h: t.h, sub: t.sub, cam: S.seen ? 'המצלמה רואה: ' + S.seen : '', art: t.art, foot: t.foot, voices: ['אמרו "טיפלתי"'], dish: [STEPS[sid].dish, 'danger', t.h] };
+  qlog('Feedback', 'Safety: ' + h.replace(/_/g, ' ')); note('התראת סכנה: ' + t.h); say(`${t.h}! ${t.sub}`, 'danger');
+}
+function raiseMistake(sid, mt, r) {
+  const st = STEPS[sid], miss = (st.camera || {}).missing;
+  if (mt === 'missing' && miss) {
+    S.alert = { kind: 'missing', level: 'attn', step: sid, mtype: mt, badge: ['eye', 'נראה שדילגתם'], src: 'המצלמה לא ראתה את זה',
+      h: miss.title, sub: miss.sub, cam: miss.seen, art: 'salt', foot: 'אם כבר הוספתם ופשוט לא ראיתי, הכול בסדר',
+      voices: [`אמרו "${miss.voice}"`], dish: [st.dish, 'attn', miss.short] };
+    qlog('Feedback', 'You did not add the salt.');
+  } else {
+    const title = String(r.mistake_title_he || 'משהו לא נראה כמו במתכון').replace(/\.$/, '').slice(0, 60);
+    const fix = String(r.mistake_fix_he || 'בדקו את השלב שוב').replace(/\.$/, '').slice(0, 90);
+    const seen = String(r.mistake_seen_he || S.seen || '').replace(/\.$/, '').slice(0, 90);
+    S.alert = { kind: 'mistake', level: 'attn', step: sid, mtype: mt, badge: ['eye', 'שימו לב'], src: 'המצלמה שמה לב',
+      h: title, sub: fix, cam: seen ? 'המצלמה רואה: ' + seen : '', art: st.art || 'eye', foot: 'אם זה בסדר מבחינתכם, פשוט ממשיכים',
+      voices: ['אמרו "טיפלתי"'], dish: [st.dish, 'attn', title] };
+    qlog('Feedback', `${mt} error: ${r.step_done_reason || title}`);
+  }
+  note('משוב: ' + S.alert.h); say(`${S.alert.h}. ${S.alert.sub}`, 'attn');
+}
+
+async function doughVerdict(sid, blob, ask) {
+  const rc = STEPS[sid].rise;
+  S.pop = { kind: 'thinking', ask, h: 'רגע, משווה לתמונה הקודמת…', p: '', pill: '', until: now() + 60 }; render();
+  let r;
+  try { r = await checkRise(riseRef, blob); }
+  catch (e) { S.pop = { kind: 'answer', ask, h: 'לא הצלחתי לבדוק', p: errText(e), pill: '', until: now() + 12 }; return render(); }
+  const f = r && r.dough_visible ? Math.round((+r.rise_factor || 0) * 10) / 10 : null;
+  S.doughImg = URL.createObjectURL(blob);
+  if (f == null) { S.pop = { kind: 'answer', ask, h: 'לא רואה את הבצק', p: 'צלמו את הקערה מקרוב ושאלו שוב.', pill: '', until: now() + 15 }; return render(); }
+  note(`בדיקת תפיחה: פי ${f}`);
+  if (f >= rc.target * 0.9) {
+    if (S.alert && S.alert.kind === 'timer_done') { S.alert.cam = `המצלמה רואה: הבצק תפח פי ${f}, בדיוק כמו שצריך`; S.pop = null; }
+    else {
+      S.pop = { kind: 'dough', ask, h: 'כן, הבצק מוכן', p: `הוא תפח פי ${f}. אפשר לעבור לשלב הבא.`, pill: 'אמרו "מתחילים"', meter: [f, rc.target], until: now() + 25 };
+      if (sid in S.running) S.running[sid].ends = now();
+    }
+    say(`כן. הבצק תפח פי ${f}.`, 'info');
+  } else {
+    const extra = rc.extend * 60 / S.pace;
+    if (sid in S.running) { const x = S.running[sid]; x.ends = Math.max(x.ends, now()) + extra; x.total += extra; x.ending = false; }
+    else if (S.alert && S.alert.kind === 'timer_done' && S.alert.passive === sid) {
+      const nxt = S.alert.step; S.alert = null; if (S.current === nxt) { S.current = null; advance(false); }
+      addTimer(extra, STEPS[sid].timer, nxt);
+    }
+    S.pop = { kind: 'dough', ask, h: 'לא, הבצק צריך להכפיל את נפחו', p: `כדאי לתת לו עוד ${rc.extend} דקות. אזכיר לבדוק שוב.`, pill: `תזכורת בעוד ${mmss(extra)}`, meter: [f, rc.target], until: now() + 25 };
+    note(`הבצק עוד לא מוכן (פי ${f}), עוד ${rc.extend} דקות`);
+    say(`הבצק תפח רק פי ${f}. ניתן לו עוד ${rc.extend} דקות.`, 'attn');
+  }
+  render();
+}
+
+/* Free speech: anything that is not a short command goes to Claude, which decides what the cook meant. */
+let understanding = false;
+async function understand(text, typed) {
+  if (understanding) return;
+  understanding = true; audio(); chime('heard');
+  const q = text.trim();
+  $('heard').innerHTML = `${typed ? 'הקלדתם' : 'שמעתי'}: <b>"${esc(q)}"</b> · מבינה…`;
+  note(`${typed ? 'הקלדתם' : 'שמעתי'}: "${q}"`);
+  S.heard = { text: q, until: now() + 6 }; render();
+  const usePhoto = photo && canImages && now() - photoAt < 180;
+  const state = [
+    `Cooking started: ${S.started ? 'yes' : 'no'}`,
+    S.current ? `Step the cook is doing now: ${STEPS[S.current].title} (${STEPS[S.current].en})` : 'No active step right now.',
+    S.alert ? `Alert on screen: ${S.alert.h}. ${S.alert.sub}` : 'No alert on screen.',
+    S.seen ? `Last photo check said: ${S.seen}` : '',
+  ].filter(Boolean).join('\n');
+  const prompt = 'You are Ratatouille, a friendly Hebrew-speaking kitchen assistant on a projector above the counter. The cook just said something (Hebrew speech, transcribed, may have errors). Decide what they mean.\n\n' +
+    recipeContext() + '\n\n' + state + '\n\n' + (usePhoto ? 'The attached image is the photo the cook took in the last few minutes.\n\n' : '') +
+    `The cook said: "${q}"\n\n` +
+    'Actions: "next" = they finished the current step or want to move on; "start" = start cooking or start the step the alert shows; "handled" = they dealt with the alert / added the missing thing; ' +
+    '"snooze" = they want more minutes on the waiting timer; "timer" = set a new timer; "repeat" = what do I do now / say it again; "answer" = a question or anything else that needs a reply; ' +
+    '"ignore" = talk not meant for the assistant (chatting with someone else). If they ask what to do now, use "answer" and tell them exactly what to do next, based on the step and the photo. ' +
+    'If the photo clearly shows the current step is finished, say so and use "next".\n' +
+    'Reply with only one JSON object: {"action": "next|start|handled|snooze|timer|repeat|answer|ignore", "minutes": number or 0, "label": "Hebrew, max 2 words or empty", ' +
+    '"title": "answer, max 5 Hebrew words", "detail": "one Hebrew sentence, max 16 words", "big": "a big quantity like \'כפית אחת\' or empty", "speak": "one natural Hebrew sentence to say aloud, addressed in plural, or empty"}';
+  let a;
+  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false } : { cache: false }); }
+  catch (e) { $('heard').innerHTML = `שמעתי: "${esc(q)}" · <span class="hint">${esc(errText(e))}</span>`; understanding = false; return; }
+  understanding = false;
+  a = a || {};
+  const act = String(a.action || 'ignore'), m = Math.max(1, Math.round(+a.minutes || 5));
+  $('heard').innerHTML = `${typed ? 'הקלדתם' : 'שמעתי'}: <b>"${esc(q)}"</b>`;
+  if (act === 'ignore') return;
+  if (act === 'answer') {
+    S.pop = { kind: 'answer', ask: `"${q}"`, h: String(a.title || '').slice(0, 60), p: String(a.detail || '').slice(0, 160), pill: '', big: String(a.big || '').slice(0, 24), options: [], until: now() + 25 };
+    note('תשובה: ' + S.pop.h); say(String(a.speak || a.title || ''), 'info'); return render();
+  }
+  if (a.speak && (act === 'next' || act === 'handled')) note('Claude: ' + String(a.speak).slice(0, 120));
+  if (act === 'timer') CMD.timer({ minutes: m, label: String(a.label || 'טיימר').slice(0, 14) });
+  else if (act === 'snooze') CMD.snooze({ minutes: m });
+  else if (CMD[act]) CMD[act]({});
+  render();
+}
+
+async function answer(q) {
+  const ask = `"${q}"`;
+  const riseStep = ORDER.find((s) => STEPS[s].rise && !(s in S.done) && (s in S.running || (S.alert && S.alert.passive === s)));
+  if (/תפח|התפיח|תופח/.test(q) && riseStep) {
+    if (!riseRef) { S.photoFor = 'dough'; S.pop = { kind: 'answer', ask, h: 'אין לי תמונה מההתחלה', p: 'צלמו את הבצק עכשיו. אשמור אותה ואשווה בפעם הבאה.', pill: '', until: now() + 15 }; return render(); }
+    S.photoFor = 'dough'; S.pendingAsk = ask;
+    S.pop = { kind: 'answer', ask, h: 'צלמו את הבצק עכשיו', p: 'אשווה לתמונה מתחילת התפיחה.', pill: camOn() ? 'המצלמה מצלמת עכשיו' : 'לחצו "תמונה ידנית" או P', until: now() + 40 };
+    say('צלמו את הבצק, ואני אשווה.', 'info'); return render();
+  }
+  if (!sample) { S.pop = { kind: 'answer', ask, h: 'אין חיבור למנוע', p: 'הדביקו מפתח Gemini בחלון הבקרה.', pill: '', until: now() + 12 }; return render(); }
+  S.pop = { kind: 'thinking', ask, h: 'רגע, בודקת…', p: '', pill: '', until: now() + 90 }; render();
+  const usePhoto = photo && canImages && now() - photoAt < 180;
+  const prompt = 'You are Ratatouille, a friendly Hebrew-speaking kitchen assistant shown on a projector above the counter and heard through speakers. ' +
+    'Answer the cook\'s spoken question in Hebrew, short enough to read from across the kitchen. Address the cook in plural (אתם).\n\n' +
+    recipeContext() + '\n\n' + (usePhoto ? 'The attached image is a photo of the counter taken in the last few minutes.\n\n' : '') +
+    `Question (transcribed speech, may have errors): ${q}\n\n` +
+    'Reply with only one JSON object: {"title": "the answer itself, max 5 Hebrew words", "detail": "one Hebrew sentence, max 16 words", ' +
+    '"note": "max 4 Hebrew words or empty", "big": "a big quantity like \'כפית אחת\' or empty", ' +
+    '"options": [{"name": "...", "desc": "..."}] (up to 2, only for substitution questions, else []), "speak": "one natural Hebrew sentence to say aloud", ' +
+    '"action": "none|set_timer", "timer_minutes": number or 0, "timer_label": "Hebrew, max 2 words or empty"}';
+  let a;
+  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false } : { cache: false }); }
+  catch (e) { S.pop = { kind: 'answer', ask, h: 'לא הצלחתי לענות', p: errText(e), pill: '', until: now() + 12 }; note('שאלה נכשלה: ' + ((e && e.code) || '')); return render(); }
+  a = a || {};
+  if (a.action === 'set_timer' && +a.timer_minutes > 0) addTimer(+a.timer_minutes * 60, String(a.timer_label || 'טיימר').slice(0, 14));
+  S.pop = { kind: 'answer', ask, h: String(a.title || '').slice(0, 60), p: String(a.detail || '').slice(0, 160), pill: String(a.note || '').slice(0, 40),
+    big: String(a.big || '').slice(0, 24), options: (Array.isArray(a.options) ? a.options : []).slice(0, 2).map((o) => ({ name: String(o.name || '').slice(0, 30), desc: String(o.desc || '').slice(0, 60) })), until: now() + 25 };
+  note('תשובה: ' + S.pop.h); say(String(a.speak || a.title || ''), 'info'); render();
+}
+
+/* ================= render ================= */
+let lastAlert = '', lastPop = '', lastStep = '', lastToast = '';
+function camLine() {
+  if (!S.current) return ['', '', ''];
+  const cam = STEPS[S.current].camera;
+  if (!cam) return ['', 'את השלב הזה המצלמה לא בודקת', ' · אמרו סיימתי'];
+  if (S.coach) return ['', S.coach, ''];
+  if (S.seen) return ['המצלמה רואה: ', S.seen, S.seenOk ? ' · נראה טוב' : ''];
+  if (typeof camOn === 'function' && camOn()) return ['', 'המצלמה מסתכלת', ' · או אמרו סיימתי'];
+  return ['', 'הפעילו מצלמה', ' · או אמרו סיימתי'];
+}
+function view() {
+  const t = now();
+  if (S.pop && S.pop.until < t) S.pop = null;
+  if (S.toast && S.toast.until < t) S.toast = null;
+  if (S.heard && S.heard.until < t) S.heard = null;
+  const { seq, total } = makePlan();
+  const readyAt = hhmm((t + total) * 1000);
+  const cur = S.current ? STEPS[S.current] : null;
+  const upcoming = seq.map((i) => i.id).filter((s) => s !== S.current);
+  const label = (s) => !cur || STEPS[s].dish === cur.dish ? STEPS[s].title : `${DISHES[STEPS[s].dish].name}: ${STEPS[s].title}`;
+  let M;
+  if (!S.started) M = { pill: 'רטטוי', nowText: 'מוכנים?', title: 'מתחילים לבשל?', sub: `${RECIPE.name} · הכול מוכן ב־${readyAt}`, art: 'salad', cam: ['', '', ''], next: seq[0] ? label(seq[0].id) : '', voice: 'אמרו "מתחילים"', idx: 0, total: 0 };
+  else if (S.finished) M = { pill: 'סיימנו', nowText: '', title: 'הכול מוכן!', sub: RECIPE.end, art: 'check', cam: ['', '', ''], next: '', voice: '', idx: 0, total: 0 };
+  else if (cur) { const ds = dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: cur.sub || '', art: cur.art, cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
+  else { const w = nextPassive(), ws = w && STEPS[w[0]]; M = { pill: 'הפסקה', nowText: 'עכשיו', title: 'אפשר לנוח רגע', sub: ws ? `${ws.title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות` : '', art: 'timer', cam: ['', '', ''], next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "מה עכשיו"', idx: 0, total: 0 }; }
+  const dishes = RECIPE.dishes.map((d) => {
+    const ids = dishSteps(d.id), tot = ids.reduce((a, s) => a + STEPS[s].minutes, 0);
+    let got = ids.filter((s) => s in S.done).reduce((a, s) => a + STEPS[s].minutes, 0);
+    for (const [s, r] of Object.entries(S.running)) if (STEPS[s].dish === d.id) got += STEPS[s].minutes * Math.min(1, (t - r.started) / Math.max(1, r.total));
+    const allDone = ids.every((s) => s in S.done);
+    const run = Object.keys(S.running).find((s) => STEPS[s].dish === d.id);
+    let st;
+    if (allDone) st = 'מוכן';
+    else if (run) st = `${STEPS[run].status} · עוד ${Math.max(1, Math.round((S.running[run].ends - t) / 60))} דק׳`;
+    else if (cur && cur.dish === d.id) st = `עכשיו: ${cur.title}`;
+    else { const n = upcoming.find((x) => STEPS[x].dish === d.id); st = n && S.started ? `הבא: ${STEPS[n].title}` : 'מחכה'; }
+    return { id: d.id, name: d.name, icon: d.icon, st, p: got / Math.max(1, tot), active: !!(cur && cur.dish === d.id), done: allDone };
+  });
+  const timers = [
+    ...Object.entries(S.running).map(([s, r]) => ({ id: s, name: STEPS[s].timer, ends: r.ends, total: r.total, isNew: false, done: false })),
+    ...S.userTimers.map((u) => ({ id: u.id, name: u.name, ends: u.ends, total: u.total, isNew: u.isNew, done: u.done })),
+  ].sort((a, b) => a.ends - b.ends);
+  return { M, dishes, timers, readyAt, seq };
+}
+
+function render() {
+  if (!S || PROJ) return;
+  const V = view(), A = S.alert, P = S.pop, M = V.M;
+  const alertOn = !!A, popOn = !!P && !alertOn;
+  $('stage').className = `${S.mode} ${alertOn ? 'alert' : ''} ${popOn ? 'screen-pop' : ''}`;
+
+  const dishes = `<section class="panel side" id="dishes">
+    <div class="head"><div class="title">המנות</div><span class="pill ready">${S.finished ? 'הכול מוכן' : `הכול מוכן ב־${esc(V.readyAt)}`}</span></div>
+    <div class="dlist">${V.dishes.map((d) => {
+      let cls = d.active ? 'active' : '', st = d.st;
+      if (A && A.dish && A.dish[0] === d.id) { cls = `${A.dish[1]} keep`; st = A.dish[2]; }
+      if (popOn && d.active) cls += ' keep';
+      return `<div class="drow ${cls}">${icon(d.icon, 'ic')}<div class="nm"><b>${esc(d.name)}</b><span>${esc(st)}</span></div><div class="mini"><i style="width:${Math.round(d.p * 100)}%"></i></div></div>`;
+    }).join('')}</div>
+    <div class="donebar">מוכנות: ${V.dishes.some((d) => d.done) ? V.dishes.filter((d) => d.done).map((d) => `<span>${icon('check', '', 6)}${esc(d.name)}</span>`).join('') : '<span class="none">עוד אין</span>'}</div>
+  </section>`;
+
+  const timers = `<section class="panel side" id="timers">
+    <div class="head"><div class="title">טיימרים</div></div>
+    <div class="tlist">${V.timers.length ? V.timers.slice(0, 4).map((t) => {
+      const d = t.done || (A && A.timer && A.timer[0] === t.id);
+      return `<div class="trow ${d ? 'attn keep' : ''} ${t.isNew ? 'new' : ''}" data-ends="${t.ends}" data-total="${t.total}"><span class="rg" style="color:var(--ring)">${ring(1)}</span><div><div class="t">--:--</div><div class="l">${esc(t.name)}${t.isNew ? '<span class="newtag">חדש</span>' : ''}</div></div></div>`;
+    }).join('') : '<div class="tempty">אין טיימרים כרגע.<br>אמרו "טיימר 10 דקות"</div>'}</div>
+  </section>`;
+
+  let main;
+  if (alertOn) {
+    main = `<section class="panel ${A.level}" id="main" role="alert">
+      <div class="head"><span class="badge">${icon(A.badge[0], '', 5)}${esc(A.badge[1])}</span><div class="src">${esc(A.src)}</div></div>
+      <div class="body"><div class="text"><h1>${esc(A.h)}</h1><div class="sub">${esc(A.sub)}</div>${A.cam ? `<div class="cam"><span class="dot"></span>${esc(A.cam)}</div>` : ''}</div>${icon(A.art, 'art', 3)}</div>
+      <div class="foot"><div class="next"><span>${esc(A.foot)}</span></div><div class="voice2">${A.voices.map((v) => `<span class="pill voice">${icon('mic', '', 4)}${esc(v)}</span>`).join('')}</div></div>
+    </section>`;
+  } else {
+    const dots = M.total ? `<div class="steps"><div class="dots">${Array.from({ length: M.total }, (_, i) => `<i class="${i < M.idx - 1 ? 'on' : i === M.idx - 1 ? 'cur' : ''}"></i>`).reverse().join('')}</div><span>${M.idx}/${M.total}</span></div>` : '<div class="steps"></div>';
+    const cam = M.cam.some(Boolean) ? `<div class="cam"><span class="dot ${M.cam[0] ? '' : 'off'}"></span>${esc(M.cam[0])}<b>${esc(M.cam[1])}</b>${esc(M.cam[2])}</div>` : '';
+    const foot = (S.toast || S.heard)
+      ? `${S.toast ? `<span class="toast ${S.toast.text !== lastToast ? 'enter' : ''}">${icon('check', '', 6)}${esc(S.toast.text)}</span>` : '<span></span>'}${S.heard ? `<span class="pill voice">${icon('mic', '', 4)}שמעתי: "${esc(S.heard.text)}"</span>` : ''}`
+      : `<div class="next">${M.next ? `${icon('arrow', '', 4)}<span><b>הבא:</b> ${esc(M.next)}</span>` : ''}</div>${M.voice ? `<span class="pill voice">${icon('mic', '', 4)}${esc(M.voice)}</span>` : ''}`;
+    main = `<section class="panel" id="main">
+      <div class="head"><div class="now"><span class="pill">${esc(M.pill)}</span>${esc(M.nowText)}</div>${dots}</div>
+      <div class="body"><div class="text"><h1>${esc(M.title)}</h1><div class="sub">${esc(M.sub)}</div>${cam}</div>${icon(M.art, 'art', 2.6)}</div>
+      <div class="foot">${foot}</div>
+    </section>`;
+  }
+
+  let pop = '';
+  if (popOn) {
+    let left = '';
+    if (P.kind === 'dough') {
+      const [f, target] = P.meter || [null, 2];
+      left = `<div class="left"><div class="photo"><img src="${S.doughImg && S.doughImg.startsWith('blob:') ? esc(S.doughImg) : DOUGH}" alt=""><span class="pill">${S.doughImg ? 'התמונה שצילמתם' : 'ככה זה צריך להיראות'}</span></div>
+        ${f != null ? `<div class="meter"><div class="lb"><span>עכשיו: <b>פי ${esc(f)}</b></span><span>היעד: <b>פי ${esc(target)}</b></span></div><div class="bar"><i style="width:${Math.min(100, Math.round(f / target * 100))}%"></i></div></div>` : ''}</div>`;
+    } else if (P.options && P.options.length) {
+      left = `<div class="left">${P.options.map((o, i) => `<div class="opt ${i === 0 ? 'best' : ''}"><div class="n">${i + 1}</div><div><b>${esc(o.name)}</b><span>${esc(o.desc)}</span></div></div>`).join('')}</div>`;
+    } else if (P.big) left = `<div class="left"><div class="bigcard"><div class="big">${esc(P.big)}</div></div></div>`;
+    pop = `<div id="pop" class="${JSON.stringify([P.ask, P.h]) !== lastPop ? 'enter' : ''}"><div class="text" style="flex:1">
+      <span class="pill q">${icon('mic', '', 4)}${esc(P.ask)}</span><h2>${esc(P.h)}</h2>${P.p ? `<p>${esc(P.p)}</p>` : ''}${P.pill ? `<span class="pill remind">${esc(P.pill)}</span>` : ''}
+      </div>${left}</div>`;
+  }
+
+  $('wall').innerHTML = dishes + main + timers + pop;
+  const mainEl = $('main');
+  const aKey = A ? JSON.stringify([A.kind, A.h]) : '';
+  if (A && aKey !== lastAlert) mainEl.classList.add('enter');
+  lastAlert = aKey;
+  if (!alertOn && M.title !== lastStep && lastStep) mainEl.classList.add('step-enter');
+  if (!alertOn) lastStep = M.title;
+  lastPop = P ? JSON.stringify([P.ask, P.h]) : '';
+  lastToast = S.toast ? S.toast.text : '';
+  if (popOn) { const p = $('pop'); p.style.left = (mainEl.offsetLeft - 20) + 'px'; p.style.width = (mainEl.offsetWidth + 40) + 'px'; mainEl.style.visibility = 'hidden'; }
+  document.querySelectorAll('#main h1').forEach((h) => {
+    h.style.whiteSpace = 'nowrap'; let s = parseFloat(getComputedStyle(h).fontSize);
+    while (h.scrollWidth > h.clientWidth + 1 && s > 72) { s -= 2; h.style.fontSize = s + 'px'; }
+    if (h.scrollWidth > h.clientWidth + 1) h.style.whiteSpace = 'normal';
+  });
+  tickTimers();
+  $('plan').innerHTML = S.finished ? '<li>הכול מוכן.</li>' : V.seq.map((i) => `<li><time>${hhmm((now() + i.start) * 1000)}</time><span>${esc(STEPS[i.id].title)} <span class="d">· ${esc(DISHES[STEPS[i.id].dish].name)}</span></span></li>`).join('');
+  $('doughBtn').classList.toggle('on', S.photoFor === 'dough');
+  pushPhone(V);
+  try { wallBus?.postMessage({ cls: $('stage').className, html: $('wall').innerHTML }); } catch (e) {}
+  $('pace').value = String(S.pace);
+}
+function tickTimers() {
+  const t = now();
+  document.querySelectorAll('.trow[data-ends]').forEach((row) => {
+    const left = Math.max(0, +row.dataset.ends - t), total = +row.dataset.total;
+    row.querySelector('.t').textContent = mmss(left);
+    row.querySelector('.rg').innerHTML = ring(total ? left / total : 0);
+    row.classList.toggle('urgent', left > 0 && left <= 60);
+  });
+}
+function drawLog() {
+  $('log').innerHTML = S.log.slice(-80).reverse().map((l) => `<div><time>${hhmm(l.t)}</time>${esc(l.text)}</div>`).join('');
+}
+
+/* ---------- clock ---------- */
+setInterval(() => {
+  if (!S) return;
+  const t = now(); let dirty = false;
+  for (const u of [...S.userTimers]) {
+    if (u.isNew && t - u.created > 8) { u.isNew = false; dirty = true; }
+    if (!u.done && t >= u.ends) { u.done = true; userTimerDone(u); dirty = true; }
+  }
+  if (S.started) for (const [s, r] of Object.entries(S.running)) if (t >= r.ends && !r.ending) { r.ending = true; finishPassive(s); dirty = true; }
+  if ((S.pop && S.pop.until < t) || (S.toast && S.toast.until < t) || (S.heard && S.heard.until < t)) dirty = true;
+  if (dirty) render(); else tickTimers();
+}, 500);
+setInterval(() => S && render(), 15000);
+
+/* ---------- placement on the wall ---------- */
+let place = { y: 0.08, scale: 1 };
+try { Object.assign(place, JSON.parse(localStorage.getItem('rt-place') || '{}')); } catch (e) {}
+function layout() {
+  const fs = !!document.fullscreenElement || PROJ;
+  document.body.classList.toggle('fs', !!document.fullscreenElement);
+  document.body.classList.toggle('projector', PROJ);
+  const st = $('stage'), fr = $('frame');
+  if (fs) {
+    const s = (innerWidth / 2200) * place.scale, x = (innerWidth - 2200 * s) / 2, y = Math.max(0, Math.min(innerHeight - 400 * s, place.y * innerHeight));
+    fr.style.height = innerHeight + 'px'; st.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  } else {
+    const s = fr.clientWidth / 2200; fr.style.height = (400 * s) + 'px'; st.style.transform = `scale(${s})`;
+  }
+}
+addEventListener('resize', layout);
+document.addEventListener('fullscreenchange', layout);
+const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+
+/* ---------- dictation (Claude) ---------- */
+let dict = null, listening = false, micOff = false;
+function micUi() {
+  $('mic').querySelector('span').textContent = listening ? 'המיקרופון דלוק (לחיצה מכבה)' : 'להדליק מיקרופון';
+  $('mic').classList.toggle('on', listening); $('mic').classList.toggle('main', !listening);
+  $('fsMic').textContent = listening ? 'מקשיבה (רווח)' : 'מיקרופון (רווח)';
+}
+function toggleMic() {
+  audio();
+  if (!dict) { $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.'; return; }
+  if (listening) { micOff = true; dict.stop().catch(() => {}); return; }
+  micOff = false;
+  dict.start().catch((e) => {
+    $('micNote').textContent = e && e.code === 'not_granted' ? 'המיקרופון לא אושר. אפשר להקליד פקודות בתיבה.' : 'המיקרופון לא נפתח. נסו ללחוץ שוב.';
+  });
+}
+
+/* ---------- controls ---------- */
+$('mic').addEventListener('click', toggleMic);
+$('fsMic').addEventListener('click', toggleMic);
+$('fs').addEventListener('click', () => { audio(); toggleFs(); });
+$('fsExit').addEventListener('click', toggleFs);
+$('fsShot').addEventListener('click', () => $('file').click());
+$('mode').addEventListener('click', () => { S.mode = S.mode === 'dark' ? 'light' : 'dark'; render(); });
+$('pace').addEventListener('change', (e) => { S.pace = +e.target.value; note(`מהירות הדגמה: פי ${S.pace}`); render(); });
+$('reset').addEventListener('click', () => { const keep = { mode: S.mode, pace: S.pace }; S = Object.assign(fresh(), keep); riseRef = null; note('התחלה מחדש'); render(); });
+$('talk').addEventListener('click', () => {
+  talkOn = !talkOn; $('talk').setAttribute('aria-pressed', String(talkOn));
+  $('talk').querySelector('span').textContent = talkOn ? 'הקראה בקול: פועלת' : 'הקראה בקול: כבויה';
+  if (!talkOn) { queue.length = 0; tts?.stop?.(); window.speechSynthesis?.cancel(); } else { audio(); say('הקראה בקול פועלת.', 'ok'); }
+});
+$('recipe').value = recipeId;
+$('recipe').addEventListener('change', (e) => { try { localStorage.setItem('rt-recipe', e.target.value); } catch (er) {} window.claude?.hot?.snapshot?.(() => ({})); S = null; location.reload(); });
+if (!ORDER.some((x) => STEPS[x].rise)) $('doughBtn').style.display = 'none';
+$('doughBtn').addEventListener('click', () => { S.photoFor = S.photoFor === 'dough' ? 'step' : 'dough'; render(); });
+$('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { onVoice(v, true); $('cmd').value = ''; } });
+async function framesOf(file, n = 4) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const url = URL.createObjectURL(file); v.src = url;
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); setTimeout(() => no(new Error('timeout')), 15000); });
+  const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1, out = [];
+  for (let i = 0; i < n; i++) {
+    await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(d - 0.05, d * (i + 0.5) / n); setTimeout(ok, 3000); });
+    const sc = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82)));
+  }
+  URL.revokeObjectURL(url);
+  return out.filter(Boolean);
+}
+async function onMedia(f) {
+  if (!f) return;
+  if (/^video\//.test(f.type)) {
+    $('shotRes').textContent = 'מוציאה פריימים מהסרטון…';
+    try { const fr = await framesOf(f, 4); if (!fr.length) throw 0; return onPhoto(fr[fr.length - 1], fr); }
+    catch (e) { $('shotRes').textContent = 'לא הצלחתי לקרוא את הסרטון. נסו קובץ MP4 קצר.'; return; }
+  }
+  onPhoto(f);
+}
+$('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; onMedia(f); });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); const f = [...(e.dataTransfer?.files || [])].find((x) => /^(image|video)\//.test(x.type)); if (f) onMedia(f); });
+addEventListener('paste', (e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith('image/')); if (it) onPhoto(it.getAsFile()); });
+$('copyPhone')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText('https://claude.ai/artifact/TFry9yxyoU2FkSdjc8Aooj#phone'); $('phoneState').textContent = 'הקישור הועתק'; } catch (e) {} });
+function drawQr() { try { const q = qrcode(0, 'M'); q.addData('https://claude.ai/artifact/TFry9yxyoU2FkSdjc8Aooj#phone'); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { $('qr').style.display = 'none'; } }
+if (window.qrcode) drawQr(); else document.getElementById('qrlib')?.addEventListener('load', drawQr);
+$('copyLog').addEventListener('click', async () => {
+  const out = { recipe: RECIPE.name_en, pred_texts: S.qlog.map((q) => `${q.kind}: ${q.text}`), pred_timestamps: S.qlog.map((q) => q.t) };
+  try { await navigator.clipboard.writeText(JSON.stringify(out, null, 2)); $('copied').textContent = 'הועתק'; } catch (e) { $('copied').textContent = 'ההעתקה נחסמה'; }
+});
+addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); toggleMic(); }
+  else if (k === 'f' || k === 'F' || k === 'כ') toggleFs();
+  else if (k === 'p' || k === 'P' || k === 'פ') $('file').click();
+  else if (k === 'l' || k === 'L' || k === 'ך') { S.mode = S.mode === 'dark' ? 'light' : 'dark'; render(); }
+  else if ((document.fullscreenElement || PROJ) && k === 'ArrowUp') place.y = Math.max(0, place.y - 0.02);
+  else if ((document.fullscreenElement || PROJ) && k === 'ArrowDown') place.y = Math.min(0.9, place.y + 0.02);
+  else if ((document.fullscreenElement || PROJ) && (k === '+' || k === '=')) place.scale = Math.min(1, place.scale + 0.03);
+  else if ((document.fullscreenElement || PROJ) && k === '-') place.scale = Math.max(0.5, place.scale - 0.03);
+  else return;
+  try { localStorage.setItem('rt-place', JSON.stringify(place)); } catch (er) {}
+  layout();
+});
+document.addEventListener('pointerdown', () => audio(), { once: true });
+$('chips').innerHTML = ['מתחילים', 'סיימתי', 'טיפלתי', 'הוספתי', 'עוד 5 דקות', 'טיימר 10 דקות', 'מה עכשיו', ...RECIPE.chips].map((c) => `<span>${esc(c)}</span>`).join('');
+
+/* ---------- phone as the camera (room + assets) ---------- */
+const PHONE = location.hash === '#phone';
+let room = null, assets = null, phoneSeen = 0, lastPush = '';
+function phoneView(V) {
+  const A = S.alert, M = V.M;
+  return { title: A ? A.h : M.title, sub: A ? A.sub : M.sub, pill: A ? A.badge[1] : M.pill, level: A ? A.level : '', dough: S.photoFor === 'dough', seen: S.seen || '', started: S.started };
+}
+function pushPhone(V) {
+  if (PHONE || !room) return;
+  const v = JSON.stringify(phoneView(V || view()));
+  if (v === lastPush) return;
+  lastPush = v; try { room.emit('kitchen', JSON.parse(v)); } catch (e) {}
+}
+function phoneResult(text) { if (room && !PHONE) try { room.emit('result', { text: String(text).slice(0, 300) }); } catch (e) {} }
+async function fromPhone(m) {
+  const urls = (Array.isArray(m && m.urls) ? m.urls : [m && m.url]).filter((u) => typeof u === 'string' && u.startsWith('/_blob/')).slice(0, 5);
+  if (PHONE || !urls.length) return;
+  phoneSeen = Date.now(); $('phoneState').textContent = 'קיבלתי תמונה מהטלפון';
+  try {
+    const blobs = [];
+    for (const u of urls) {
+      const res = await fetch(u); if (!res.ok) throw new Error(res.status);
+      const b = await res.blob(); if (!/^image\//.test(b.type)) throw new Error('type');
+      blobs.push(b);
+    }
+    $('phoneState').textContent = blobs.length > 1 ? `קיבלתי וידאו מהטלפון (${blobs.length} פריימים)` : 'קיבלתי תמונה מהטלפון';
+    await onPhoto(blobs[blobs.length - 1], blobs.length > 1 ? blobs : null);
+  } catch (e) { $('shotRes').textContent = 'התמונה מהטלפון לא נטענה. נסו לצלם שוב.'; phoneResult('התמונה לא הגיעה למחשב. נסו שוב.'); }
+  phoneResult(($('shotRes').innerText || 'התקבל').replace(/\s*\n\s*/g, ' · '));
+}
+function phoneBoot() {
+  document.body.classList.add('phone');
+  const P = (id) => document.getElementById(id);
+  const show = (k) => {
+    if (!k) return;
+    P('pTitle').textContent = k.title || ''; P('pSub').textContent = k.sub || ''; P('pPill').textContent = k.pill || 'רטטוי';
+    P('pAlert').style.display = k.level ? 'block' : 'none'; P('pAlert').className = k.level === 'danger' ? 'danger' : '';
+    P('pAlert').textContent = k.level ? 'יש התראה על המקרן' : '';
+    P('pShoot').querySelector('span').textContent = k.dough ? 'לצלם את הבצק' : 'לצלם';
+  };
+  P('pfile').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    P('pThumb').src = URL.createObjectURL(f); P('pThumb').style.display = 'block';
+    if (!assets || !room) { P('pStatus').textContent = 'אין חיבור למחשב. בדקו שאתם מחוברים לאותו חשבון Claude.'; return; }
+    P('pStatus').textContent = 'שולחת למחשב…';
+    try {
+      const a = await assets.upload(f);
+      room.emit('photo', { url: a.url && String(a.url).startsWith('/_blob/') ? a.url : '/_blob/' + a.id });
+      P('pStatus').textContent = 'נשלח. המחשב בודק…';
+    } catch (er) { P('pStatus').textContent = 'השליחה נכשלה' + (er && er.message ? ': ' + er.message : '') + '. נסו שוב.'; }
+  });
+  P('pvid').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (!assets || !room) { P('pStatus').textContent = 'אין חיבור למחשב. בדקו שאתם מחוברים לאותו חשבון Claude.'; return; }
+    P('pStatus').textContent = 'מוציאה פריימים מהווידאו…';
+    try {
+      const fr = await framesOf(f);
+      if (!fr.length) throw new Error('no frames');
+      P('pThumb').src = URL.createObjectURL(fr[fr.length - 1]); P('pThumb').style.display = 'block';
+      P('pStatus').textContent = 'שולחת למחשב…';
+      const urls = [];
+      for (const b of fr) { const a = await assets.upload(new File([b], 'frame.jpg', { type: 'image/jpeg' })); urls.push(a.url && String(a.url).startsWith('/_blob/') ? a.url : '/_blob/' + a.id); }
+      room.emit('photo', { urls });
+      P('pStatus').textContent = 'נשלח. המחשב בודק את הווידאו…';
+    } catch (er) { P('pStatus').textContent = 'לא הצלחתי לקרוא את הווידאו. נסו סרטון קצר יותר (5 עד 10 שניות) או צילום.'; }
+  });
+  document.querySelectorAll('#phoneUI [data-say]').forEach((b) => b.addEventListener('click', () => { if (room) { room.emit('say', { text: b.dataset.say }); P('pStatus').textContent = `נשלח: "${b.dataset.say}"`; } }));
+  return { show, status: (t) => (P('pStatus').textContent = t) };
+}
+
+/* ---------- live camera: a frame every few seconds while something moves ---------- */
+const video = $('video'), small = document.createElement('canvas'); small.width = 64; small.height = 36;
+let stream = null, prevPix = null, lastCheck = 0, motion = 0; const clip = [];
+async function listCams() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    $('camSel').innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'מצלמה ' + (i + 1))}</option>`).join('');
+  } catch (e) {}
+}
+async function startCam() {
+  try {
+    stream?.getTracks().forEach((t) => t.stop());
+    const id = $('camSel').value;
+    stream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: 1280, height: 720 } : { width: 1280, height: 720 }, audio: false });
+    if (video.src) { URL.revokeObjectURL(video.src); video.removeAttribute('src'); }
+    video.controls = false; video.srcObject = stream;
+    $('camBtn').textContent = 'המצלמה פועלת'; $('camBtn').classList.add('on'); $('camBtn').classList.remove('main');
+    note('המצלמה חוברה'); listCams(); render();
+  } catch (e) { $('shotRes').textContent = 'לא הצלחתי לפתוח את המצלמה. אשרו גישה למצלמה בכרום (הסמל ליד שורת הכתובת).'; }
+}
+const fromFile = () => !stream && !!video.src && !!video.videoWidth;
+const camOn = () => !!((stream || video.src) && video.videoWidth);
+function grab() {
+  const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0);
+  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+}
+function measureMotion() {
+  const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, 64, 36);
+  const px = g.getImageData(0, 0, 64, 36).data; let d = 0;
+  if (prevPix) for (let i = 0; i < px.length; i += 4) d += Math.abs(px[i] - prevPix[i]) + Math.abs(px[i + 1] - prevPix[i + 1]);
+  prevPix = px; return d / (64 * 36 * 2 * 255);
+}
+let lastGrab = 0, pausedForAlert = false;
+function camCaption() {
+  const c = $('camCap'); if (!c) return;
+  if (!camOn()) return;
+  const src = fromFile() ? 'סרטון' : 'מצלמה';
+  if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "טיפלתי" כדי להמשיך' : ''}`;
+  else if (!window.RT_CFG.key) c.innerHTML = `${src} פועל · <b>הדביקו מפתח Gemini</b> כדי שהמערכת תבין מה היא רואה`;
+  else if (!S.started) c.innerHTML = `${src} פועל · אמרו "מתחילים"`;
+  else if (S.current) c.innerHTML = `<b>${esc(STEPS[S.current].title)}</b>${S.coach ? ' · ' + esc(S.coach) : S.seen ? ' · ' + esc(S.seen) : ' · מסתכלת…'}`;
+  else c.textContent = S.finished ? 'הכול מוכן' : 'מחכים לטיימר';
+}
+setInterval(async () => {
+  if (!camOn() || !S) return;
+  motion = Math.max(motion * 0.6, measureMotion());
+  camCaption();
+  const file = fromFile();
+  if (file) {
+    const blocking = S.alert && S.alert.kind !== 'timer_done' && S.alert.kind !== 'user_timer';
+    if (blocking && !video.paused) { video.pause(); pausedForAlert = true; }
+    if (!blocking && pausedForAlert) { pausedForAlert = false; video.play().catch(() => {}); }
+    if (video.ended) { if (!S.videoDone) { S.videoDone = true; note('הסרטון נגמר'); } return; }
+    if (video.paused) return;
+  }
+  if (Date.now() - lastGrab >= 1400) { lastGrab = Date.now(); grab().then((b) => { if (b) { clip.push(b); while (clip.length > 3) clip.shift(); } }); }
+  if (busy || !sample || !window.RT_CFG.key) return;
+  const riseStep = ORDER.find((x) => STEPS[x].rise && x in S.running);
+  if (S.photoFor === 'dough' && riseStep) { lastCheck = Date.now(); const b = await grab(); return onPhoto(b); }
+  if (file && !S.started) start();
+  if (file && S.current && !STEPS[S.current].camera) { completeCurrent('camera'); return; }
+  if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
+  const gap = file ? 2500 : (motion > 0.012 ? 3500 : 20000);
+  if (Date.now() - lastCheck < gap || !clip.length) return;
+  lastCheck = Date.now();
+  const sid = S.current, frames = clip.slice(), blob = frames[frames.length - 1];
+  photo = blob; photoAt = now(); $('thumb').src && URL.revokeObjectURL($('thumb').src); $('thumb').src = URL.createObjectURL(blob);
+  busy = true; const t0 = Date.now();
+  try { const r = await checkStep(blob, frames.length > 1 ? frames : null, true); if (S.current === sid) applyCheck(sid, r || {}, (Date.now() - t0) / 1000, true); }
+  catch (e) { $('shotRes').textContent = errText(e); }
+  finally { busy = false; }
+}, 500);
+$('vidSrc').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  audio();
+  stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null;
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.src = URL.createObjectURL(f); video.loop = false; video.muted = true; video.controls = true;
+  clip.length = 0; S.videoDone = false; pausedForAlert = false;
+  video.play().catch(() => {});
+  note('סרטון במקום מצלמה: ' + f.name);
+  $('shotRes').textContent = 'הסרטון רץ במקום המצלמה. המערכת מסתכלת עליו בזמן אמת ומגיבה תוך כדי. אפשר לעצור ולהמשיך מהפקדים של הסרטון.';
+});
+$('camBtn').addEventListener('click', () => { audio(); startCam(); });
+$('camSel').addEventListener('change', () => stream && startCam());
+listCams();
+$('key').value = window.RT_CFG.key ? '••••••••' : '';
+$('model').value = window.RT_CFG.model;
+$('model').addEventListener('change', (e) => { window.RT_CFG.model = e.target.value; window.RT_CFG.thinking = true; try { sessionStorage.setItem('rt-model', e.target.value); } catch (er) {} });
+$('keyBtn').addEventListener('click', async () => {
+  const v = $('key').value.trim();
+  if (v && !v.startsWith('•')) { window.RT_CFG.key = v; try { sessionStorage.setItem('rt-key', v); } catch (e) {} $('key').value = '••••••••'; }
+  $('keyNote').textContent = 'בודקת את המפתח…';
+  try { await sample.json('Reply with only this JSON: {"ok": true}'); $('keyNote').textContent = 'מחובר. המפתח נשמר רק בלשונית הזו.'; canImages = true; }
+  catch (e) { $('keyNote').textContent = errText(e) + (e && e.message ? ' · ' + String(e.message).slice(0, 120) : ''); }
+});
+
+$('projTab').addEventListener('click', () => {
+  const w = window.open(location.pathname + location.search + '#projector', 'rt-projector', 'popup,width=1400,height=420');
+  if (!w) $('micNote').textContent = 'הדפדפן חסם פתיחת חלון. אשרו חלונות קופצים לאתר הזה ונסו שוב.';
+  setTimeout(() => render(), 600);
+});
+if (wallBus) wallBus.onmessage = (e) => {
+  const m = e.data || {};
+  if (PROJ && typeof m.html === 'string') { $('stage').className = String(m.cls || ''); $('wall').innerHTML = m.html; tickTimers(); }
+  if (!PROJ && m.hello) render();
+};
+
+/* ---------- boot: keep the kitchen state through a page refresh ---------- */
+function boot(data) {
+  if (data && data.S && data.S.recipe !== recipeId) data = {};
+  S = Object.assign(fresh(), data && data.S ? data.S : {});
+  if (data && data.S) { S.pop = null; S.photoFor = S.photoFor === 'dough' ? 'dough' : 'step'; }
+  window.claude?.hot?.snapshot?.(() => ({ S: Object.assign({}, S, { doughImg: null, pop: null }) }));
+  layout(); drawLog(); render();
+  if (PROJ) { $('wall').innerHTML = '<div style="color:#888;font:24px Rubik;padding:40px">מחכה לכרטיסייה הראשית…</div>'; wallBus?.postMessage({ hello: 1 }); }
+  document.fonts?.ready.then(() => { layout(); render(); });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+
+(async () => {
+  if (!window.claude?.use) { $('micNote').textContent = 'הדף פתוח מחוץ ל־Claude: דיבור, הקראה ובדיקת תמונות לא זמינים. אפשר להקליד פקודות.'; return; }
+  if (PROJ) return;
+  const [smp, d, t, rm, as] = await Promise.all([claude.use('sample'), claude.use('dictation'), claude.use('tts'), claude.use('room'), claude.use('assets')].map((p) => p.catch(() => null)));
+  sample = smp; tts = t; dict = d; room = rm; assets = as;
+  if (PHONE) {
+    const ui = phoneBoot();
+    if (!room) { ui.status('אין חיבור למחשב מהטלפון הזה. פתחו את הקישור כשאתם מחוברים לאותו חשבון Claude.'); return; }
+    room.on('kitchen', (k) => ui.show(k && typeof k === 'object' ? k : null));
+    room.on('result', (r) => r && typeof r.text === 'string' && ui.status('המחשב: ' + r.text));
+    room.emit('hello', {});
+    setInterval(() => room.emit('hello', {}), 20000);
+    return;
+  }
+  if (room) {
+    room.on('photo', fromPhone);
+    room.on('say', (m) => { if (m && typeof m.text === 'string' && ['סיימתי', 'טיפלתי', 'מתחילים'].includes(m.text)) { phoneSeen = Date.now(); onVoice(m.text, true); } });
+    room.on('hello', () => { phoneSeen = Date.now(); $('phoneState').textContent = 'הטלפון מחובר'; lastPush = ''; pushPhone(); });
+    setInterval(() => { if (phoneSeen && Date.now() - phoneSeen > 45000) $('phoneState').textContent = 'הטלפון לא עונה. פתחו שוב את הקישור בטלפון.'; }, 10000);
+  } 
+  if (sample) { try { canImages = !!(await sample.limits()).images; } catch (e) { canImages = false; } }
+  
+  if (dict) {
+    dict.onState(({ state, reason }) => {
+      listening = state === 'listening'; micUi();
+      if (state === 'idle' && reason === 'not_granted') $('micNote').textContent = 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון.';
+      else if (listening) $('micNote').textContent = 'המיקרופון דלוק כל הזמן. מדברים רגיל, ובסוף משפט אני מגיבה: "סיימתי", "מה עושים עכשיו?", "כמה קוקוס?".';
+      else if (!micOff) $('micNote').textContent = 'מדליקה את המיקרופון מחדש…';
+    });
+    dict.onPartial(({ text }) => { if (Date.now() > speakingUntil) $('heard').textContent = '… ' + text; });
+    dict.onFinal(({ text }) => { if (Date.now() <= speakingUntil) return; onVoice(text); });
+    if (!PROJ) {
+      dict.start().catch(() => {});
+      const wake = () => { if (!listening && !micOff) dict.start().catch(() => {}); };
+      addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+      setInterval(() => { if (!listening && !micOff && document.visibilityState === 'visible') dict.start().catch(() => {}); }, 4000);
+    }
+  } else $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.';
+  if (!tts && !('speechSynthesis' in window)) $('talk').hidden = true;
+})();
+}
+</script>
+</body>
+</html>
