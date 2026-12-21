@@ -259,9 +259,10 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
     <div id="camBox"><video id="video" autoplay muted playsinline></video><div id="camCap" aria-live="polite">המצלמה כבויה. הפעילו מצלמה או בחרו סרטון.</div></div>
     <div class="row" style="margin:12px 0">
       <input id="key" type="password" placeholder="מפתח Gemini (מ־aistudio.google.com)" autocomplete="off" style="flex:1 1 200px">
-      <select id="model" aria-label="מודל"><option value="gemini-3.5-flash-lite">מהיר</option><option value="gemini-3.8-flash">מדויק יותר</option></select>
+      <select id="model" aria-label="מודל"><option value="gemini-3.5-flash-lite">מהיר (500 בדיקות ביום)</option><option value="gemini-3.8-flash">מדויק יותר (20 ביום בלבד)</option></select>
       <button id="keyBtn" type="button">חיבור</button>
     </div>
+    <p class="hint" id="quota"></p>
     <p class="hint" id="keyNote">המפתח נשמר רק בלשונית הזו ונמחק כשסוגרים אותה. הוא נשלח רק ל־Google.</p>
     <div class="row">
       <label class="btn main" id="shotBtn" style="background:var(--sunshine);color:var(--deep);border-color:var(--sunshine)"><input id="file" type="file" accept="image/*,video/*"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M8 20h12l4-6h16l4 6h12v32H8z"/><circle cx="32" cy="35" r="9"/></svg><span>תמונה או סרטון קצר</span></label>
@@ -275,9 +276,13 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
     <div class="row">
       <button id="mic" class="main" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/></svg><span>להתחיל להקשיב</span></button>
       <button id="talk" type="button" aria-pressed="true"><span>הקראה בקול: פועלת</span></button>
+      <button id="hushBtn" type="button">שקט</button>
     </div>
     <p class="hint" style="margin-top:8px"><span id="micDot"></span> <span id="micDiag">המיקרופון כבוי</span></p>
     <p class="live" id="heard" aria-live="polite"></p>
+    <details id="dbg" style="margin-top:8px"><summary>יומן תקלות: מה המיקרופון שמע ומה Gemini ענה</summary>
+      <div class="row" style="margin:6px 0"><button id="dbgCopy" type="button">העתקת היומן</button></div>
+      <pre id="rtLog" dir="rtl" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:13px;margin:0"></pre></details>
     <form class="row" id="cmdForm" style="margin-top:10px">
       <input id="cmd" type="text" placeholder='או הקלידו: "סיימתי", "עוד 5 דקות", "כמה מלח?"' autocomplete="off">
       <button type="submit">שליחה</button>
@@ -342,17 +347,39 @@ async function shrink(blob) {
     return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
   } catch (e) { return blob; }
 }
-/* Free Gemini keys allow only a few requests a minute: keep our own count, slow down on 429 and carry on by ourselves. */
-const RATE = { times: [], rpm: 10, until: 0, daily: false };
+/* ---- debug log the cook can open and copy ---- */
+const LOG = []; window.RT_LOG = LOG;
+window.rtlog = (kind, text) => { LOG.push({ t: new Date(), kind, text: String(text).slice(0, 300) }); if (LOG.length > 200) LOG.shift(); try { window.rtlogDraw && window.rtlogDraw(); } catch (e) {} };
+/* Free Gemini keys: about 15 requests a minute and 500 a day on Flash-Lite, only 5 a minute and 20 a day on Flash.
+   Limits are per Google project and the daily count resets at midnight Pacific time. */
+const LIMITS = { 'gemini-3.5-flash-lite': { rpm: 12, rpd: 500 }, 'gemini-3.8-flash': { rpm: 4, rpd: 20 } };
+const laDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+const msToReset = () => { const p = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour12: false }).split(':').map(Number); return Math.max(60000, (86400 - (p[0] * 3600 + p[1] * 60 + p[2])) * 1000); };
+const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const used = () => { const u = store.get('rt-used') || {}; return u.day === laDay() ? u : { day: laDay() }; };
+const bumpUsed = (m) => { const u = used(); u[m] = (u[m] || 0) + 1; store.set('rt-used', u); };
+const isDead = (m) => { const d = store.get('rt-dead') || {}; return d[m] === laDay(); };
+const markDead = (m) => { const d = store.get('rt-dead') || {}; d[m] = laDay(); store.set('rt-dead', d); };
+const RATE = { times: [], until: 0, out: false };
 window.RT_RATE = RATE;
-const slots = () => { const t = Date.now(); RATE.times = RATE.times.filter((x) => t - x < 60000); return RATE.rpm - RATE.times.length; };
-window.RT_CAN = (reserve = 0) => !!cfg.key && Date.now() >= RATE.until && slots() > reserve;
-window.RT_WAIT = () => Math.max(0, Math.ceil((Math.max(RATE.until, RATE.times.length >= RATE.rpm ? RATE.times[0] + 60000 : 0) - Date.now()) / 1000));
+const rpm = () => (LIMITS[cfg.model] || { rpm: 4 }).rpm;
+const slots = () => { const t = Date.now(); RATE.times = RATE.times.filter((x) => t - x < 60000); return rpm() - RATE.times.length; };
+function pickModel() {
+  if (!isDead(cfg.model)) { RATE.out = false; return true; }
+  const alt = ALLOWED.find((m) => !isDead(m));
+  if (alt) { window.rtlog('gemini', `עוברת למודל ${alt}`); cfg.model = alt; cfg.thinking = true; try { sessionStorage.setItem('rt-model', alt); } catch (e) {} const sel = document.getElementById('model'); if (sel) sel.value = alt; RATE.out = false; return true; }
+  RATE.out = true; RATE.until = Date.now() + msToReset(); return false;
+}
+window.RT_CAN = (reserve = 0) => !!cfg.key && pickModel() && Date.now() >= RATE.until && slots() > reserve;
+window.RT_WAIT = () => Math.max(0, Math.ceil((Math.max(RATE.until, RATE.times.length >= rpm() ? RATE.times[0] + 60000 : 0) - Date.now()) / 1000));
+window.RT_QUOTA = () => { const l = LIMITS[cfg.model] || { rpd: 0 }; return { model: cfg.model, used: used()[cfg.model] || 0, rpd: l.rpd, out: RATE.out, resetAt: new Date(Date.now() + msToReset()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) }; };
 let backoffUntil = 0;
 async function gemini(prompt, opts = {}) {
   if (!cfg.key) throw { code: 'no_key' };
+  if (!pickModel()) throw { code: 'daily_out' };
   if (Date.now() < backoffUntil || Date.now() < RATE.until || slots() <= 0) throw { code: 'rate_limited' };
-  RATE.times.push(Date.now());
+  RATE.times.push(Date.now()); bumpUsed(cfg.model);
+  const kind = opts.kind || 'בקשה', model = cfg.model, t0 = Date.now();
   const parts = [{ text: prompt }];
   for (const im of [].concat(opts.images || [])) { const sm = await shrink(im); parts.push({ inline_data: { mime_type: 'image/jpeg', data: await b64(sm) } }); }
   const body = { contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } };
@@ -361,20 +388,23 @@ async function gemini(prompt, opts = {}) {
   if (res.status === 400 && cfg.thinking) {
     const t = await res.text();
     if (/thinking/i.test(t)) { cfg.thinking = false; delete body.generationConfig.thinkingConfig; res = await fetch(API(cfg.model, cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
-    else throw { code: /API key/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) };
+    else { window.rtlog('gemini', `${kind}: שגיאה 400 · ${t.slice(0, 160)}`); throw { code: /API key/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) }; }
   }
+  window.rtlog('gemini', `${kind} · ${model} · ${res.status} · ${((Date.now() - t0) / 1000).toFixed(1)} שנ׳ · היום ${used()[model] || 0}/${(LIMITS[model] || {}).rpd}`);
   if (res.status === 429) {
-    const t = await res.text(); let delay = 30, daily = /PerDay|per day|daily/i.test(t);
-    try { const j = JSON.parse(t); for (const d of j.error?.details || []) if (d.retryDelay) delay = Math.max(5, parseFloat(d.retryDelay) || 30); } catch (e) {}
-    RATE.rpm = Math.max(4, RATE.rpm - 2);
-    if (daily && !RATE.daily) {
-      RATE.daily = true; const other = ALLOWED.find((m) => m !== cfg.model);
-      cfg.model = other; cfg.thinking = true; try { sessionStorage.setItem('rt-model', other); } catch (e) {}
-      RATE.until = Date.now() + 3000; throw { code: 'rate_limited', message: 'daily-switched' };
+    const t = await res.text(); let delay = 30, quotaId = '', limit = '';
+    try { const j = JSON.parse(t); for (const d of j.error?.details || []) { if (d.retryDelay) delay = Math.max(5, parseFloat(d.retryDelay) || 30); for (const v of d.violations || []) { quotaId = quotaId || v.quotaId || ''; limit = limit || v.quotaValue || ''; } } } catch (e) {}
+    const msg = t.replace(/\s+/g, ' ');
+    const daily = /PerDay/i.test(quotaId) || /per ?day|daily/i.test(msg), zero = /limit: ?0\b/.test(msg) || String(limit) === '0';
+    window.rtlog('gemini', `429 · ${quotaId || 'בלי quotaId'}${limit ? ' · מגבלה ' + limit : ''} · ${msg.slice(0, 180)}`);
+    if (daily || zero) {
+      markDead(model);
+      if (pickModel()) { RATE.until = Date.now() + 2000; throw { code: 'rate_limited' }; }
+      throw { code: 'daily_out' };
     }
     RATE.until = Date.now() + delay * 1000; throw { code: 'rate_limited' };
   }
-  if (res.status === 400 || res.status === 403) { const t = await res.text(); backoffUntil = Date.now() + 30000; throw { code: /API key|PERMISSION/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) }; }
+  if (res.status === 400 || res.status === 403) { const t = await res.text(); window.rtlog('gemini', `${res.status} · ${t.replace(/\s+/g, ' ').slice(0, 180)}`); backoffUntil = Date.now() + 30000; throw { code: /API key|PERMISSION/i.test(t) ? 'bad_key' : 'upstream_error', message: t.slice(0, 200) }; }
   if (!res.ok) { backoffUntil = Date.now() + 10000; throw { code: 'upstream_error', message: 'HTTP ' + res.status }; }
   const j = await res.json();
   const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
@@ -388,35 +418,43 @@ sample.limits = async () => ({ images: { maxCount: 4 } });
 function dictation() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  let rec = null, want = false, running = false, fails = 0, timer = null; const L = { p: [], f: [], s: [], e: [] };
+  let rec = null, want = false, running = false, hold = false, fails = 0, timer = null, gen = 0; const L = { p: [], f: [], s: [], e: [] };
   const emit = (k, v) => L[k].forEach((fn) => { try { fn(v); } catch (e) {} });
+  const log = (t) => window.rtlog('מיקרופון', t);
   function kick(delay) {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!want || running) return;
-      try { rec.start(); } catch (er) { emit('e', { error: 'start-failed: ' + (er && er.name) }); kick(1500); }
+      if (!want || hold || running) return;
+      try { rec.start(); } catch (er) { log('הפעלה נכשלה: ' + (er && er.name)); emit('e', { error: 'start-failed: ' + (er && er.name) }); kick(1500); }
     }, delay);
   }
   function make() {
     rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-    rec.onstart = () => { running = true; emit('s', { state: 'listening' }); };
+    rec.onstart = () => { running = true; gen++; log('מקשיבה'); emit('s', { state: 'listening' }); };
     rec.onaudiostart = () => { fails = 0; emit('e', { error: '' }); };
-    rec.onresult = (e) => { fails = 0; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (t.trim()) emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); } };
+    rec.onresult = (e) => {
+      fails = 0; if (hold) return;
+      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (t.trim()) emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); }
+    };
     rec.onerror = (e) => {
       if (e.error === 'no-speech' || e.error === 'aborted') return;
-      emit('e', { error: e.error });
+      log('שגיאה: ' + e.error); emit('e', { error: e.error });
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); }
       else fails++;
     };
     rec.onend = () => {
       running = false;
-      if (want) { emit('s', { state: 'restarting' }); kick(fails > 3 ? 3000 : 200); }
-      else emit('s', { state: 'idle', reason: 'stopped' });
+      if (want && !hold) { emit('s', { state: 'restarting' }); kick(fails > 3 ? 3000 : 200); }
+      else emit('s', { state: hold ? 'held' : 'idle', reason: hold ? 'speaking' : 'stopped' });
     };
   }
   return {
-    start: async () => { want = true; if (!rec) make(); if (running) return; try { rec.start(); } catch (e) { kick(500); } },
+    start: async () => { want = true; if (!rec) make(); if (running || hold) return; try { rec.start(); } catch (e) { kick(500); } },
     stop: async () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} },
+    /* while the system talks the mic is paused, so the recogniser never hears the speakers (Chrome does not cancel that echo) */
+    hold: () => { if (hold) return; hold = true; clearTimeout(timer); try { rec && running && rec.abort(); } catch (e) {} },
+    release: () => { if (!hold) return; hold = false; if (want) kick(150); },
+    get held() { return hold; },
     onPartial: (fn) => L.p.push(fn), onFinal: (fn) => L.f.push(fn), onState: (fn) => L.s.push(fn), onError: (fn) => L.e.push(fn),
   };
 }
@@ -742,7 +780,7 @@ const CHIMES = {
 };
 const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 
-let tts = null, talkOn = true, speakingUntil = 0, sayingNow = '', lastSaid = '';
+let lastSpokeAt = 0, tts = null, talkOn = true, speakingUntil = 0, sayingNow = '', lastSaid = '';
 const queue = []; let speaking = false;
 function say(text, ch = 'info') {
   chime(ch); if (!talkOn || !text) return;
@@ -751,13 +789,14 @@ function say(text, ch = 'info') {
   if (!speaking) nextSpeech();
 }
 async function nextSpeech() {
-  const m = queue.shift(); if (!m) { speaking = false; sayingNow = ''; return; }
-  speaking = true; sayingNow = m.text;
+  const m = queue.shift();
+  if (!m) { speaking = false; sayingNow = ''; setTimeout(() => { if (!speaking) dict?.release?.(); }, 350); return; }
+  speaking = true; sayingNow = m.text; dict?.hold?.(); window.rtlog('דיבור', m.text);
   await new Promise((r) => setTimeout(r, m.ch === 'danger' ? 950 : 380));
   let ok = false;
   if (tts) { try { await tts.speak(m.text.slice(0, 1900), { language: 'he' }); ok = true; } catch (e) { if (e && e.code === 'not_granted') tts = null; } }
   if (!ok) await browserSay(m.text);
-  speakingUntil = Date.now() + 1500; lastSaid = m.text;
+  speakingUntil = Date.now() + 1500; lastSaid = m.text; lastSpokeAt = Date.now();
   nextSpeech();
 }
 /* is this recognised phrase just our own voice coming back through the mic? */
@@ -913,7 +952,7 @@ function onVoice(text, typed = false) {
   const c = parse(text);
   if (c.cmd === 'none') {
     if (sample && norm(text).split(' ').length >= 2) {
-      if (!typed && window.RT_CAN && !window.RT_CAN(0)) { $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">Gemini עמוס כרגע. פקודות קצרות ("סיימתי", "טיפלתי") עובדות תמיד</span>`; return; }
+      if (!typed && window.RT_CAN && !window.RT_CAN(0)) { $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">${window.RT_QUOTA().out ? 'המכסה היומית של Gemini נגמרה.' : 'Gemini עמוס כרגע.'} פקודות קצרות ("סיימתי", "טיפלתי") עובדות תמיד</span>`; return; }
       return understand(text, typed);
     }
     $('heard').innerHTML = `שמעתי: "${esc(text)}" · <span class="hint">לא הבנתי. נסו "סיימתי", "טיפלתי" או "עוד 5 דקות"</span>`; return;
@@ -993,7 +1032,7 @@ const CMD = {
 
 /* ================= Claude: looking at photos and answering ================= */
 let sample = null, canImages = false, busy = false;
-const ERR = { no_key: 'צריך להדביק מפתח Gemini', bad_key: 'המפתח לא תקין', not_granted: 'אין הרשאה', rate_limited: 'Gemini ביקש להאט. ממשיכה לבד עוד רגע', session_expired: 'צריך מפתח חדש', image_rejected: 'התמונה לא התקבלה. נסו צילום אחר', images_unavailable: 'שליחת תמונות לא זמינה כאן' };
+const ERR = { no_key: 'צריך להדביק מפתח Gemini', bad_key: 'המפתח לא תקין', not_granted: 'אין הרשאה', rate_limited: 'Gemini ביקש להאט. ממשיכה לבד עוד רגע', daily_out: 'המכסה היומית החינמית של Gemini נגמרה', session_expired: 'צריך מפתח חדש', image_rejected: 'התמונה לא התקבלה. נסו צילום אחר', images_unavailable: 'שליחת תמונות לא זמינה כאן' };
 const errText = (e) => ERR[e && e.code] || 'לא הצלחתי לקבל תשובה. נסו שוב';
 
 function recipeContext() {
@@ -1026,13 +1065,13 @@ async function checkStep(blob, frames = null, live = false) {
     '"mistake_type": "none|technique|preparation|measurement|temperature|timing|missing", "mistake_title_he": "Hebrew, max 5 words, what is wrong", ' +
     '"mistake_fix_he": "Hebrew, max 9 words, what to do now, addressed to the cook in plural", "mistake_seen_he": "Hebrew, max 9 words, what in the image shows it", ' +
     '"hazards": ["ids from the list, or empty"], "confidence": 0.0-1.0, "comment_he": "Hebrew, plural, max 12 words, positive or corrective, or empty"}';
-  return sample.json(prompt, { images: frames || [blob], cache: false });
+  return sample.json(prompt, { images: frames || [blob], cache: false, kind: 'בדיקת מצלמה' });
 }
 async function checkRise(ref, cur) {
   const prompt = 'Two photos of the same bowl of bread dough. The FIRST image was taken when the dough started rising, the SECOND now. ' +
     'Estimate how many times larger the dough volume is now compared with the first photo (1.0 means no change, 2.0 means doubled). ' +
     'Reply with only one JSON object: {"dough_visible": true|false, "rise_factor": number, "seen_he": "Hebrew, max 8 words"}';
-  return sample.json(prompt, { images: [ref, cur], cache: false });
+  return sample.json(prompt, { images: [ref, cur], cache: false, kind: 'בדיקת בצק' });
 }
 
 async function onPhoto(blob, frames = null) {
@@ -1118,7 +1157,8 @@ function applyCheck(sid, r, secs, live = false) {
   if (streak.m[1] >= need && !suppressed(`m:${sid}:${mt}`) && !(S.alert && S.alert.step === sid)) { streak.m = ['', 0]; raiseMistake(sid, mt, r); return render(); }
   // 5. unasked feedback, positive or corrective, not too often and never the same twice
   if (comment && !S.alert && comment !== lastComment.text && Date.now() - lastComment.at > (live ? 9000 : 0)) {
-    lastComment = { text: comment, at: Date.now() }; say(comment, 'info');
+    lastComment = { text: comment, at: Date.now() };
+    if (Date.now() - lastSpokeAt > 25000 && !speaking) say(comment, 'info');
   }
   render();
 }
@@ -1204,7 +1244,7 @@ async function understand(text, typed) {
     'Reply with only one JSON object: {"action": "next|start|handled|snooze|timer|repeat|answer|ignore", "minutes": number or 0, "label": "Hebrew, max 2 words or empty", ' +
     '"title": "answer, max 5 Hebrew words", "detail": "one Hebrew sentence, max 16 words", "big": "a big quantity like \'כפית אחת\' or empty", "speak": "one natural Hebrew sentence to say aloud, addressed in plural, or empty"}';
   let a;
-  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false } : { cache: false }); }
+  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false, kind: 'הבנת דיבור' } : { cache: false, kind: 'הבנת דיבור' }); }
   catch (e) { $('heard').innerHTML = `שמעתי: "${esc(q)}" · <span class="hint">${esc(errText(e))}</span>`; understanding = false; return; }
   understanding = false;
   a = a || {};
@@ -1243,7 +1283,7 @@ async function answer(q) {
     '"options": [{"name": "...", "desc": "..."}] (up to 2, only for substitution questions, else []), "speak": "one natural Hebrew sentence to say aloud", ' +
     '"action": "none|set_timer", "timer_minutes": number or 0, "timer_label": "Hebrew, max 2 words or empty"}';
   let a;
-  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false } : { cache: false }); }
+  try { a = await sample.json(prompt, usePhoto ? { images: [photo], cache: false, kind: 'שאלה' } : { cache: false, kind: 'שאלה' }); }
   catch (e) { S.pop = { kind: 'answer', ask, h: 'לא הצלחתי לענות', p: errText(e), pill: '', until: now() + 12 }; note('שאלה נכשלה: ' + ((e && e.code) || '')); return render(); }
   a = a || {};
   if (a.action === 'set_timer' && +a.timer_minutes > 0) addTimer(+a.timer_minutes * 60, String(a.timer_label || 'טיימר').slice(0, 14));
@@ -1428,6 +1468,16 @@ const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen
 
 /* ---------- dictation (Claude) ---------- */
 let dict = null, listening = false, micOff = false, diagText = '';
+window.rtlogDraw = () => { const el = $('rtLog'); if (!el || !$('dbg').open) return; el.textContent = window.RT_LOG.slice().reverse().map((x) => `${x.t.toLocaleTimeString('he-IL')}  ${x.kind}: ${x.text}`).join('\n'); };
+function drawQuota() {
+  const q = window.RT_QUOTA && window.RT_QUOTA(), el = $('quota'); if (!q || !el || PROJ) return;
+  el.textContent = !window.RT_CFG.key ? '' : q.out ? `המכסה היומית החינמית נגמרה בשני המודלים. מתאפסת ב־${q.resetAt}. עד אז פקודות קול ("סיימתי", "טיפלתי", "מה עכשיו") עובדות, בלי מצלמה.` : `Gemini היום: ${q.used} מתוך ${q.rpd} בקשות (${q.model.includes('lite') ? 'מהיר' : 'מדויק'}). מתאפס ב־${q.resetAt}.`;
+}
+setInterval(drawQuota, 2000);
+document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'dbg') window.rtlogDraw(); }, true);
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'dbgCopy') { const t = window.RT_LOG.map((x) => `${x.t.toLocaleTimeString('he-IL')} ${x.kind}: ${x.text}`).join('\n'); navigator.clipboard?.writeText(t).then(() => (e.target.textContent = 'הועתק. הדביקו לי בצ׳אט'), () => {}); }
+});
 function micDiag(t) { diagText = t; const d = $('micDiag'); if (d) d.textContent = t || (listening ? 'מקשיבה' : micOff ? 'המיקרופון כבוי' : 'מדליקה מיקרופון…'); }
 function micUi() {
   $('mic').querySelector('span').textContent = listening ? 'המיקרופון דלוק (לחיצה מכבה)' : 'להדליק מיקרופון';
@@ -1629,6 +1679,7 @@ function camCaption() {
   const src = fromFile() ? 'סרטון' : 'מצלמה';
   if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "טיפלתי" כדי להמשיך' : ''}`;
   else if (!window.RT_CFG.key) c.innerHTML = `${src} פועל · <b>הדביקו מפתח Gemini</b> כדי שהמערכת תבין מה היא רואה`;
+  else if (window.RT_QUOTA().out) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה היומית החינמית של Gemini נגמרה, אז אני לא רואה עכשיו. היא מתאפסת ב־${window.RT_QUOTA().resetAt}. פקודות קול עובדות.`;
   else if (window.RT_WAIT() > 2 && !window.RT_CAN(2)) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה החינמית של Gemini מאטה אותי. ממשיכה לבד בעוד ${window.RT_WAIT()} שניות`;
   else if (!S.started) c.innerHTML = `${src} פועל · אמרו "מתחילים"`;
   else if (S.current) c.innerHTML = `<b>${esc(STEPS[S.current].title)}</b>${S.coach ? ' · ' + esc(S.coach) : S.seen ? ' · ' + esc(S.seen) : ' · מסתכלת…'}`;
@@ -1653,7 +1704,7 @@ setInterval(async () => {
   if (file && !S.started) start();
   if (file && S.current && !STEPS[S.current].camera) { completeCurrent('camera'); return; }
   if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
-  const gap = file ? 2500 : (motion > 0.012 ? 3500 : 20000);
+  const gap = file ? 6000 : (motion > 0.012 ? 7000 : 30000);
   if (Date.now() - lastCheck < gap || !clip.length) return;
   lastCheck = Date.now();
   const sid = S.current, frames = clip.slice(), blob = frames[frames.length - 1];
@@ -1684,11 +1735,13 @@ $('model').addEventListener('change', (e) => { window.RT_CFG.model = e.target.va
 $('keyBtn').addEventListener('click', async () => {
   const v = $('key').value.trim();
   if (v && !v.startsWith('•')) { window.RT_CFG.key = v; try { sessionStorage.setItem('rt-key', v); } catch (e) {} $('key').value = '••••••••'; }
+  try { localStorage.removeItem('rt-dead'); } catch (e) {} window.RT_RATE.until = 0;
   $('keyNote').textContent = 'בודקת את המפתח…';
-  try { await sample.json('Reply with only this JSON: {"ok": true}'); $('keyNote').textContent = 'מחובר. המפתח נשמר רק בלשונית הזו.'; canImages = true; }
+  try { await sample.json('Reply with only this JSON: {"ok": true}', { kind: 'בדיקת מפתח' }); $('keyNote').textContent = 'מחובר. המפתח נשמר רק בלשונית הזו.'; canImages = true; }
   catch (e) { $('keyNote').textContent = errText(e) + (e && e.message ? ' · ' + String(e.message).slice(0, 120) : ''); }
 });
 
+$('hushBtn').addEventListener('click', () => { CMD.hush(); window.rtlog('דיבור', 'נלחץ שקט'); });
 $('projTab').addEventListener('click', () => {
   const w = window.open(location.pathname + location.search + '#projector', 'rt-projector', 'popup,width=1400,height=420');
   if (!w) $('micNote').textContent = 'הדפדפן חסם פתיחת חלון. אשרו חלונות קופצים לאתר הזה ונסו שוב.';
@@ -1737,16 +1790,21 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.
   if (dict) {
     dict.onState(({ state, reason }) => {
       listening = state === 'listening' || state === 'restarting'; micUi();
-      $('micDot').className = state === 'listening' ? 'on' : state === 'restarting' ? 'wait' : '';
+      $('micDot').className = state === 'listening' ? 'on' : state === 'restarting' || state === 'held' ? 'wait' : '';
+      if (state === 'held') micDiag('מדברת עכשיו. אשמע אתכם מיד כשאסיים (או לחצו "שקט")');
+      else if (state === 'listening' && diagText.startsWith('מדברת')) micDiag('');
       if (state === 'idle' && reason === 'not_granted') $('micNote').textContent = 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון.';
       else if (listening) $('micNote').textContent = 'המיקרופון דלוק כל הזמן. מדברים רגיל, ובסוף משפט אני מגיבה: "סיימתי", "מה עושים עכשיו?", "כמה קוקוס?".';
+      else if (state === 'held') {}
       else if (!micOff) $('micNote').textContent = 'מדליקה את המיקרופון מחדש…';
     });
     dict.onPartial(({ text }) => { $('heard').textContent = '… ' + text; micDiag('שומעת…'); });
     dict.onFinal(({ text }) => {
-      if (isEcho(text)) { micDiag('התעלמתי מהקול של המערכת עצמה'); return; }
+      const c = parse(text).cmd;
+      if (isEcho(text)) { window.rtlog('שמעתי', `"${text}" · זה הקול שלי, מתעלמת`); micDiag('התעלמתי מהקול של המערכת עצמה'); return; }
       const talking = speaking || Date.now() < speakingUntil;
-      if (talking && ['none', 'ask'].includes(parse(text).cmd)) { micDiag('בזמן שאני מדברת אני מגיבה רק לפקודות קצרות'); return; }
+      if (talking && ['none', 'ask'].includes(c)) { window.rtlog('שמעתי', `"${text}" · בזמן שדיברתי, מתעלמת`); micDiag('בזמן שאני מדברת אני מגיבה רק לפקודות קצרות'); return; }
+      window.rtlog('שמעתי', `"${text}" · ${c !== 'none' ? 'פקודה: ' + c : window.RT_CAN && window.RT_CAN(0) ? 'שולחת ל־Gemini להבנה' : 'לא פקודה, ו־Gemini לא זמין עכשיו'}`);
       micDiag(''); onVoice(text);
     });
     dict.onError?.(({ error }) => {
