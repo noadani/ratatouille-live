@@ -154,6 +154,22 @@ h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
 .drow.danger { background: var(--tomato); color: var(--cream); }
 .drow.danger .mini { background: rgba(243,232,204,.3); } .drow.danger .mini i { background: var(--cream); }
 .drow.attn { background: var(--sunshine); color: var(--attn-ink); }
+/* many parts: small tabs instead of big rows, so the strip keeps room for the instructions */
+#dishes.compact { width: 340px; padding: 24px 22px 20px; }
+#dishes.compact .title { white-space: nowrap; font-size: 24px; }
+#dishes.compact .ready { font-size: 18px; padding: 4px 12px; }
+.dtabs { list-style: none; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; margin-top: 8px; }
+.dtab { display: flex; align-items: baseline; gap: 12px; font-size: 22px; font-weight: 500; line-height: 1.25; opacity: .7; }
+.dtab .mk { width: 22px; flex: none; display: flex; justify-content: center; align-self: center; }
+.dtab .mk b { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.dtab .mk svg { width: 20px; height: 20px; color: var(--done); }
+.dtab .st { display: block; font-size: 17px; font-weight: 500; opacity: .85; }
+.dtab.done { opacity: .6; }
+.dtab.active { opacity: 1; font-weight: 700; font-size: 25px; color: var(--ring); }
+.dtab.active .mk b { width: 14px; height: 14px; }
+.dtab.danger { opacity: 1; font-weight: 700; color: var(--tomato); }
+.dtab.attn { opacity: 1; font-weight: 700; color: var(--sunshine); }
+.alert .panel.side .dtab:not(.keep), .screen-pop .panel.side .dtab:not(.keep) { opacity: .28; }
 .trow.attn { background: var(--sunshine); color: var(--attn-ink); }
 .trow.attn .rg { color: var(--attn-ink) !important; }
 .trow.new { box-shadow: inset 0 0 0 3px var(--focus); }
@@ -510,6 +526,7 @@ const SALAD = {
   ],
 };
 const CHOC = {
+  one: true,
   name: 'כדורי שוקולד', name_en: 'Chocolate balls (no-bake, Israeli style: Petit Beurre biscuits, chocolate ganache, cocoa and coconut)',
   chips: ['כמה קוקוס לשים?', 'אפשר בלי חמאה?', 'כמה זמן במיקרו?'], end: 'נשמר במקרר עד 6 ימים בקופסה אטומה',
   dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'ganache', name: 'גנאש', icon: 'choc' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
@@ -558,6 +575,7 @@ const CHOC = {
   ],
 };
 const CHOC2 = {
+  one: true,
   name: 'כדורי שוקולד מהירים', name_en: 'Quick chocolate balls (broken biscuits, melted chocolate with oil, cocoa-sugar paste, coated in coconut or sprinkles)',
   chips: ['התערובת יבשה מדי', 'כמה מים להוסיף?', 'במה לצפות?'], end: 'שומרים בקופסה סגורה במקרר או במקפיא. אפשר גם לאכול קפוא',
   dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'choc', name: 'שוקולד', icon: 'choc' }, { id: 'cocoa', name: 'נוזל קקאו', icon: 'cup' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
@@ -1316,7 +1334,7 @@ function view() {
   let M;
   if (!S.started) M = { pill: 'רטטוי', nowText: 'מוכנים?', title: 'מתחילים לבשל?', sub: `${RECIPE.name} · הכול מוכן ב־${readyAt}`, art: 'salad', cam: ['', '', ''], next: seq[0] ? label(seq[0].id) : '', voice: 'אמרו "מתחילים"', idx: 0, total: 0 };
   else if (S.finished) M = { pill: 'סיימנו', nowText: '', title: 'הכול מוכן!', sub: RECIPE.end, art: 'check', cam: ['', '', ''], next: '', voice: '', idx: 0, total: 0 };
-  else if (cur) { const ds = dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: cur.sub || '', art: cur.art, cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
+  else if (cur) { const ds = RECIPE.one ? ORDER : dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: cur.sub || '', art: cur.art, cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
   else { const w = nextPassive(), ws = w && STEPS[w[0]]; M = { pill: 'הפסקה', nowText: 'עכשיו', title: 'אפשר לנוח רגע', sub: ws ? `${ws.title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות` : '', art: 'timer', cam: ['', '', ''], next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "מה עכשיו"', idx: 0, total: 0 }; }
   const dishes = RECIPE.dishes.map((d) => {
     const ids = dishSteps(d.id), tot = ids.reduce((a, s) => a + STEPS[s].minutes, 0);
@@ -1344,15 +1362,17 @@ function render() {
   const alertOn = !!A, popOn = !!P && !alertOn;
   $('stage').className = `${S.mode} ${alertOn ? 'alert' : ''} ${popOn ? 'screen-pop' : ''}`;
 
-  const dishes = `<section class="panel side" id="dishes">
-    <div class="head"><div class="title">המנות</div><span class="pill ready">${S.finished ? 'הכול מוכן' : `הכול מוכן ב־${esc(V.readyAt)}`}</span></div>
-    <div class="dlist">${V.dishes.map((d) => {
-      let cls = d.active ? 'active' : '', st = d.st;
-      if (A && A.dish && A.dish[0] === d.id) { cls = `${A.dish[1]} keep`; st = A.dish[2]; }
-      if (popOn && d.active) cls += ' keep';
-      return `<div class="drow ${cls}">${icon(d.icon, 'ic')}<div class="nm"><b>${esc(d.name)}</b><span>${esc(st)}</span></div><div class="mini"><i style="width:${Math.round(d.p * 100)}%"></i></div></div>`;
-    }).join('')}</div>
-    <div class="donebar">מוכנות: ${V.dishes.some((d) => d.done) ? V.dishes.filter((d) => d.done).map((d) => `<span>${icon('check', '', 6)}${esc(d.name)}</span>`).join('') : '<span class="none">עוד אין</span>'}</div>
+  const compact = V.dishes.length > 2, dTitle = RECIPE.one ? 'שלבי המתכון' : 'המנות';
+  const dCls = (d) => { let cls = d.active ? 'active' : d.done ? 'done' : '', st = d.st; if (A && A.dish && A.dish[0] === d.id) { cls = `${A.dish[1]} keep`; st = A.dish[2]; } if (popOn && d.active) cls += ' keep'; return [cls, st]; };
+  const focus = V.dishes.find((d) => A && A.dish && A.dish[0] === d.id) || V.dishes.find((d) => d.active) || V.dishes.find((d) => !d.done);
+  const dishes = `<section class="panel side${compact ? ' compact' : ''}" id="dishes">
+    <div class="head"><div class="title">${dTitle}</div><span class="pill ready">${S.finished ? 'הכול מוכן' : `${compact ? 'מוכן' : 'הכול מוכן'} ב־${esc(V.readyAt)}`}</span></div>
+    ${compact ? `<ul class="dtabs">${V.dishes.map((d) => { const [cls, st] = dCls(d); const cur = /active|attn|danger/.test(cls); return `<li class="dtab ${cls}"><span class="mk">${d.done ? icon('check', '', 6) : '<b></b>'}</span><span>${esc(d.name)}${cur ? `<span class="st">${esc(st)}</span>` : ''}</span></li>`; }).join('')}</ul>` :
+    `<div class="dlist">${V.dishes.map((d) => {
+      const [cls, st] = dCls(d);
+      return `<div class="drow ${cls.replace('done', '')}">${icon(d.icon, 'ic')}<div class="nm"><b>${esc(d.name)}</b><span>${esc(st)}</span></div><div class="mini"><i style="width:${Math.round(d.p * 100)}%"></i></div></div>`;
+    }).join('')}</div>`}
+    ${compact ? '' : `<div class="donebar">${RECIPE.one ? 'הושלמו' : 'מוכנות'}: ${V.dishes.some((d) => d.done) ? V.dishes.filter((d) => d.done).map((d) => `<span>${icon('check', '', 6)}${esc(d.name)}</span>`).join('') : '<span class="none">עוד אין</span>'}</div>`}
   </section>`;
 
   const timers = `<section class="panel side" id="timers">
