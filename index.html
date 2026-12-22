@@ -51,7 +51,14 @@ svg { display: block; }
 .panel { background: var(--field); border-radius: 26px; height: 400px; position: relative; overflow: hidden; }
 #dishes { width: 440px; padding: 26px 26px 22px; display: flex; flex-direction: column; }
 #main   { flex: 1; padding: 30px 44px 26px; display: flex; flex-direction: column; }
-#timers { width: 252px; padding: 26px 20px 22px; display: flex; flex-direction: column; }
+#timers { width: 252px; padding: 26px 20px 22px; display: flex; flex-direction: column; flex: none; transform-origin: left center;
+  transition: width 420ms cubic-bezier(0.34, 1.56, 0.64, 1), padding 420ms cubic-bezier(0.34, 1.56, 0.64, 1), margin 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 260ms ease-out; }
+#timers > * { min-width: 212px; }
+#timers.closed { width: 0; padding-left: 0; padding-right: 0; margin-inline-start: -28px; opacity: 0; transform: scale(0.92); pointer-events: none;
+  transition: width 300ms cubic-bezier(0.33, 1, 0.68, 1), padding 300ms cubic-bezier(0.33, 1, 0.68, 1), margin 300ms cubic-bezier(0.33, 1, 0.68, 1),
+    transform 300ms cubic-bezier(0.33, 1, 0.68, 1), opacity 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) { #timers, #timers.closed { transition: none; transform: none; } }
 
 .title { font-size: 26px; font-weight: 600; }
 .head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
@@ -66,7 +73,10 @@ svg { display: block; }
 .body { flex: 1; display: flex; align-items: center; gap: 48px; min-height: 0; }
 .body .text { flex: 1; }
 h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
-.sub { font-size: 38px; font-weight: 500; margin-top: 16px; line-height: 1.25; text-wrap: balance; }
+.sub { font-size: 38px; font-weight: 500; margin-top: 16px; line-height: 1.25; text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#main.wrap .sub { font-size: 32px; margin-top: 10px; }
+#main.wrap .cam { margin-top: 12px; }
 .cam { display: flex; align-items: center; gap: 12px; margin-top: 22px; font-size: 24px; font-weight: 500; white-space: nowrap; overflow: hidden; }
 .cam b { font-weight: 700; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--cam-dot); flex: none; }
@@ -77,6 +87,11 @@ h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
 .next b { font-weight: 700; }
 .next svg { width: 28px; height: 28px; flex: none; }
 .voice { border: 2px solid var(--ink); color: var(--ink); }
+.micst { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; white-space: nowrap; }
+.micst i { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.micst.on i { background: var(--kiwi); box-shadow: 0 0 0 4px rgba(155,200,60,.25); }
+.micst.off i { background: var(--tomato); }
+#main.danger .micst.off i { background: var(--cream); }
 .voice svg { width: 20px; height: 20px; }
 
 #dishes .ready { background: var(--ready-bg); color: var(--ready-ink); }
@@ -137,7 +152,7 @@ h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
 .alert .panel.side .drow:not(.keep), .alert .panel.side .trow:not(.keep),
 .screen-pop .panel.side .head, .screen-pop .panel.side .donebar,
 .screen-pop .panel.side .drow:not(.keep), .screen-pop .panel.side .trow:not(.keep) { opacity: .28; }
-#main.danger { background: var(--danger-bg); color: var(--danger-ink); box-shadow: 0 0 0 6px var(--danger-bg), 0 0 0 12px rgba(213,37,24,.35); }
+#main.danger { background: var(--danger-bg); color: var(--danger-ink); box-shadow: inset 0 0 0 8px var(--cream); }
 #main.attn   { background: var(--attn-bg); color: var(--attn-ink); }
 #main.danger, #main.attn { --ink: currentColor; --muted-line: currentColor; }
 .badge { display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; padding: 7px 20px 7px 18px; font-size: 24px; font-weight: 700; }
@@ -159,9 +174,9 @@ h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
 #dishes.compact .title { white-space: nowrap; font-size: 24px; }
 #dishes.compact .ready { font-size: 18px; padding: 4px 12px; }
 #dishes.many .dlist { gap: 2px; margin-top: 4px; }
-#dishes.many .drow { padding: 5px 10px; }
-#dishes.many .drow .nm b { font-size: 21px; }
-#dishes.many .drow .nm span { font-size: 16px; }
+#dishes.many .drow { padding: 4px 10px; }
+#dishes.many .drow .nm b { font-size: 21px; line-height: 1.15; }
+#dishes.many .drow .nm span { font-size: 19px; line-height: 1.2; }
 #dishes.many .drow .ic { width: 28px; height: 28px; }
 .drow.done { opacity: .6; }
 .drow.done .ic { color: var(--done); }
@@ -188,8 +203,8 @@ h1, h2, .title, .pill, .badge, .toast, .drow .nm b, #pop .big, #pop .opt b, #pop
   font-family: var(--display); font-variation-settings: 'wdth' 118; }
 
 .panel, .drow, .trow { transition: background-color 200ms var(--ease-out), opacity 200ms var(--ease-out); }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 6px var(--danger-bg), 0 0 0 12px rgba(213,37,24,.35); }
-                   50% { box-shadow: 0 0 0 10px var(--danger-bg), 0 0 0 22px rgba(213,37,24,.25); } }
+@keyframes pulse { 0%, 100% { box-shadow: inset 0 0 0 8px var(--cream); }
+                   50% { box-shadow: inset 0 0 0 14px var(--cream); } }
 #main.danger.enter { animation: pulse 420ms var(--ease-out) 2; }
 @keyframes slidein { from { transform: translateY(8px); opacity: .6; } to { transform: none; opacity: 1; } }
 #main.attn.enter { animation: slidein 200ms var(--ease-out); }
@@ -236,9 +251,6 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
 #camCap { position: absolute; inset-inline: 10px; bottom: 10px; background: rgba(14,46,24,.88); color: var(--cream); border-radius: 12px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
 #camCap b { color: var(--sunshine); }
 #camCard { grid-column: 1 / -1; }
-#micDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #555; vertical-align: 0; }
-#micDot.on { background: var(--kiwi); }
-#micDot.wait { background: var(--sunshine); }
 #phoneUI { display: none; min-height: 100vh; padding: 20px 16px 32px; background: var(--deep); color: var(--cream); }
 .phone #frame, .phone #deck, .phone #fsbar { display: none !important; }
 .phone #phoneUI { display: flex; flex-direction: column; gap: 16px; }
@@ -297,17 +309,12 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
   <section class="card">
     <h3>דיבור</h3>
     <div class="row">
-      <button id="mic" class="main" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/></svg><span>להתחיל להקשיב</span></button>
-      <button id="talk" type="button" aria-pressed="true"><span>הקראה בקול: פועלת</span></button>
-      <button id="hushBtn" type="button">שקט</button>
-    </div>
-    <p class="hint" style="margin-top:8px"><span id="micDot"></span> <span id="micDiag">המיקרופון כבוי</span></p>
-    <div class="row" style="margin-top:10px">
-      <button id="liveBtn" type="button" aria-pressed="false"><span>שיחה חיה עם רטטוי</span></button>
+      <button id="liveBtn" class="main" type="button" aria-pressed="false"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="24" y="8" width="16" height="30" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10"/></svg><span>שיחה חיה עם רטטוי</span></button>
       <button id="liveMute" type="button" style="display:none"><span>השתקת מיקרופון</span></button>
+      <button id="hushBtn" type="button">שקט</button>
       <input id="liveModel" type="text" dir="ltr" value="gemini-4-live" aria-label="מודל לשיחה חיה" autocomplete="off" style="flex:0 1 160px">
     </div>
-    <p class="hint" style="margin-top:6px" id="liveState">שיחה חיה כבויה. היא משתמשת באותו מפתח Gemini, ובזמן שהיא פועלת המיקרופון הרגיל כבוי.</p>
+    <p class="hint" style="margin-top:6px" id="liveState">השיחה החיה כבויה. לחצו על הכפתור (או רווח) כדי לדבר עם רטטוי. היא משתמשת באותו מפתח Gemini.</p>
     <p class="live" id="heard" aria-live="polite"></p>
     <p class="hint" id="liveSaid" aria-live="polite"></p>
     <details id="dbg" style="margin-top:8px"><summary>יומן תקלות: מה המיקרופון שמע ומה Gemini ענה</summary>
@@ -318,7 +325,6 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
       <button type="submit">שליחה</button>
     </form>
     <div class="chips" id="chips"></div>
-    <p class="hint" id="micNote" style="margin-top:10px"></p>
   </section>
 
 
@@ -445,51 +451,7 @@ const sample = async (p, o) => ({ text: JSON.stringify(await gemini(p, o)) });
 sample.json = gemini;
 sample.limits = async () => ({ images: { maxCount: 4 } });
 
-function dictation() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  let rec = null, want = false, running = false, hold = false, fails = 0, timer = null, gen = 0; const L = { p: [], f: [], s: [], e: [] };
-  const emit = (k, v) => L[k].forEach((fn) => { try { fn(v); } catch (e) {} });
-  const log = (t) => window.rtlog('מיקרופון', t);
-  function kick(delay) {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!want || hold || running) return;
-      try { rec.start(); } catch (er) { log('הפעלה נכשלה: ' + (er && er.name)); emit('e', { error: 'start-failed: ' + (er && er.name) }); kick(1500); }
-    }, delay);
-  }
-  function make() {
-    rec = new SR(); rec.lang = 'he-IL'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-    rec.onstart = () => { running = true; gen++; log('מקשיבה'); emit('s', { state: 'listening' }); };
-    rec.onaudiostart = () => { fails = 0; emit('e', { error: '' }); };
-    rec.onresult = (e) => {
-      fails = 0; if (hold) return;
-      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (t.trim()) emit(e.results[i].isFinal ? 'f' : 'p', { text: t }); }
-    };
-    rec.onerror = (e) => {
-      if (e.error === 'no-speech' || e.error === 'aborted') return;
-      log('שגיאה: ' + e.error); emit('e', { error: e.error });
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; emit('s', { state: 'idle', reason: 'not_granted' }); }
-      else fails++;
-    };
-    rec.onend = () => {
-      running = false;
-      if (want && !hold) { emit('s', { state: 'restarting' }); kick(fails > 3 ? 3000 : 200); }
-      else emit('s', { state: hold ? 'held' : 'idle', reason: hold ? 'speaking' : 'stopped' });
-    };
-  }
-  return {
-    start: async () => { want = true; if (!rec) make(); if (running || hold) return; try { rec.start(); } catch (e) { kick(500); } },
-    stop: async () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} },
-    /* while the system talks the mic is paused, so the recogniser never hears the speakers (Chrome does not cancel that echo) */
-    hold: () => { if (hold) return; hold = true; clearTimeout(timer); try { rec && running && rec.abort(); } catch (e) {} },
-    release: () => { if (!hold) return; hold = false; if (want) kick(150); },
-    get held() { return hold; },
-    onPartial: (fn) => L.p.push(fn), onFinal: (fn) => L.f.push(fn), onState: (fn) => L.s.push(fn), onError: (fn) => L.e.push(fn),
-  };
-}
-const D = dictation();
-window.claude = { use: async (n) => n === 'sample' ? sample : n === 'dictation' ? D : null };
+window.claude = { use: async (n) => n === 'sample' ? sample : null };
 }
 </script>
 <script>
@@ -812,46 +774,13 @@ const CHIMES = {
 };
 const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 
-let lastSpokeAt = 0, tts = null, talkOn = true, speakingUntil = 0, sayingNow = '', lastSaid = '';
-const queue = []; let speaking = false;
+let lastInfoAt = 0;
+/* speech goes only through the live conversation; without it the projector still chimes and shows everything */
 function say(text, ch = 'info') {
-  const V = window.RT_VOICE;
-  if (V && V.capturing) { chime(ch); V.capture(text); return; }
-  if (V && V.on) { chime(ch); if (talkOn) V.notify(text, ch); return; }
-  chime(ch); if (!talkOn || !text) return;
-  if (ch === 'info') for (let i = queue.length - 1; i >= 0; i--) if (queue[i].ch === 'info') queue.splice(i, 1);
-  queue.push({ text, ch }); while (queue.length > 3) queue.shift();
-  if (!speaking) nextSpeech();
-}
-async function nextSpeech() {
-  const m = queue.shift();
-  if (!m) { speaking = false; sayingNow = ''; setTimeout(() => { if (!speaking) dict?.release?.(); }, 350); return; }
-  speaking = true; sayingNow = m.text; dict?.hold?.(); window.rtlog('דיבור', m.text);
-  await new Promise((r) => setTimeout(r, m.ch === 'danger' ? 950 : 380));
-  let ok = false;
-  if (tts) { try { await tts.speak(m.text.slice(0, 1900), { language: 'he' }); ok = true; } catch (e) { if (e && e.code === 'not_granted') tts = null; } }
-  if (!ok) await browserSay(m.text);
-  speakingUntil = Date.now() + 1500; lastSaid = m.text; lastSpokeAt = Date.now();
-  nextSpeech();
-}
-/* is this recognised phrase just our own voice coming back through the mic? */
-function isEcho(text) {
-  if (!sayingNow && Date.now() > speakingUntil) return false;
-  const w = (t) => norm(t).split(' ').filter((x) => x.length > 1);
-  const heard = w(text), said = new Set(w(sayingNow + ' ' + (Date.now() < speakingUntil ? lastSaid : '')));
-  if (!heard.length || !said.size) return false;
-  return heard.filter((x) => said.has(x)).length / heard.length >= 0.4;
-}
-function browserSay(text) {
-  return new Promise((done) => {
-    if (!('speechSynthesis' in window)) return done();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL';
-    const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('he'));
-    if (v) u.voice = v;
-    const t = setTimeout(() => { try { speechSynthesis.cancel(); } catch (e) {} done(); }, Math.min(12000, 2000 + text.length * 90));
-    u.onend = u.onerror = () => { clearTimeout(t); done(); };
-    speechSynthesis.speak(u);
-  });
+  chime(ch);
+  const V = window.RT_VOICE; if (!V || !text) return;
+  if (V.capturing) { V.capture(text); return; }
+  if (V.on) V.notify(text, ch);
 }
 
 /* ================= state ================= */
@@ -1061,7 +990,7 @@ const CMD = {
     note(`טיימר חדש: ${label}, ${minutes} דקות`); say(`הפעלתי טיימר ל${minutes} דקות.`, 'ok');
   },
   mode({ value }) { S.mode = value; },
-  hush() { queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {} tts?.stop?.(); window.RT_VOICE?.cut(); },
+  hush() { window.RT_VOICE?.cut(); },
   ask({ question }) { answer(question); },
 };
 
@@ -1193,7 +1122,7 @@ function applyCheck(sid, r, secs, live = false) {
   // 5. unasked feedback, positive or corrective, not too often and never the same twice
   if (comment && !S.alert && comment !== lastComment.text && Date.now() - lastComment.at > (live ? 9000 : 0)) {
     lastComment = { text: comment, at: Date.now() };
-    if (Date.now() - lastSpokeAt > 25000 && !speaking) say(comment, 'info');
+    if (Date.now() - lastInfoAt > 25000) { lastInfoAt = Date.now(); say(comment, 'info'); }
   }
   render();
 }
@@ -1373,6 +1302,32 @@ function view() {
   return { M, dishes, timers, readyAt, seq };
 }
 
+/* rebuild the strip, but keep the timers panel element so its open/close transition can run */
+let lastTimersInner = '';
+function patchWall(html) {
+  const wall = $('wall'), tpl = document.createElement('div'); tpl.innerHTML = html;
+  const keep = wall.querySelector(':scope > #timers'), nt = tpl.querySelector(':scope > #timers');
+  if (!keep || !nt) { wall.innerHTML = html; lastTimersInner = nt ? nt.innerHTML : ''; return; }
+  const closing = nt.classList.contains('closed');
+  if (keep.className !== nt.className) keep.className = nt.className;
+  keep.setAttribute('aria-hidden', nt.getAttribute('aria-hidden') || 'false');
+  if (!closing && nt.innerHTML !== lastTimersInner) { keep.innerHTML = nt.innerHTML; lastTimersInner = nt.innerHTML; }
+  [...wall.children].forEach((c) => c !== keep && c.remove());
+  const kids = [...tpl.children], at = kids.indexOf(nt);
+  kids.slice(0, at).forEach((c) => wall.insertBefore(c, keep));
+  kids.slice(at + 1).forEach((c) => wall.appendChild(c));
+}
+/* long titles: shrink to 72px, and if it still wraps, tighten the rest so the footer stays inside the 400px panel */
+function fitMain() {
+  document.querySelectorAll('#main h1').forEach((h) => {
+    h.style.whiteSpace = 'nowrap'; let s = parseFloat(getComputedStyle(h).fontSize);
+    while (h.scrollWidth > h.clientWidth + 1 && s > 72) { s -= 2; h.style.fontSize = s + 'px'; }
+    const wraps = h.scrollWidth > h.clientWidth + 1;
+    if (wraps) h.style.whiteSpace = 'normal';
+    h.closest('#main').classList.toggle('wrap', wraps);
+  });
+}
+const micPill = () => micReady ? '<span class="micst on" title="מקשיבה"><i></i></span>' : '<span class="micst off"><i></i>מיקרופון כבוי</span>';
 function render() {
   if (!S || PROJ) return;
   const V = view(), A = S.alert, P = S.pop, M = V.M;
@@ -1395,7 +1350,7 @@ function render() {
   /* the timers panel exists only while a timer runs, or while a finished timer is being announced */
   const tAlert = A && (A.kind === 'timer_done' || A.kind === 'user_timer');
   const tList = V.timers.length ? V.timers : tAlert ? [{ id: A.timerId || 'done', name: String(A.src || '').replace(/^טיימר /, '').replace(/ · 00:00$/, ''), ends: now(), total: 1, isNew: false, done: true }] : [];
-  const timers = !tList.length ? '' : `<section class="panel side" id="timers">
+  const timers = `<section class="panel side ${tList.length ? 'open' : 'closed'}" id="timers" aria-hidden="${!tList.length}">
     <div class="head"><div class="title">טיימרים</div></div>
     <div class="tlist">${tList.length ? tList.slice(0, 4).map((t) => {
       const d = t.done || (A && A.timer && A.timer[0] === t.id);
@@ -1408,14 +1363,14 @@ function render() {
     main = `<section class="panel ${A.level}" id="main" role="alert">
       <div class="head"><span class="badge">${icon(A.badge[0], '', 5)}${esc(A.badge[1])}</span><div class="src">${esc(A.src)}</div></div>
       <div class="body"><div class="text"><h1>${esc(A.h)}</h1><div class="sub">${esc(A.sub)}</div>${A.cam ? `<div class="cam"><span class="dot"></span>${esc(A.cam)}</div>` : ''}</div>${icon(A.art, 'art', 3)}</div>
-      <div class="foot"><div class="next"><span>${esc(A.foot)}</span></div><div class="voice2">${A.voices.map((v) => `<span class="pill voice">${icon('mic', '', 4)}${esc(v)}</span>`).join('')}</div></div>
+      <div class="foot"><div class="next"><span>${esc(A.foot)}</span></div><div class="voice2">${micPill()}${A.voices.map((v) => `<span class="pill voice">${icon('mic', '', 4)}${esc(v)}</span>`).join('')}</div></div>
     </section>`;
   } else {
     const dots = M.total ? `<div class="steps"><div class="dots">${Array.from({ length: M.total }, (_, i) => `<i class="${i < M.idx - 1 ? 'on' : i === M.idx - 1 ? 'cur' : ''}"></i>`).reverse().join('')}</div><span>${M.idx}/${M.total}</span></div>` : '<div class="steps"></div>';
     const cam = M.cam.some(Boolean) ? `<div class="cam"><span class="dot ${M.cam[0] ? '' : 'off'}"></span>${esc(M.cam[0])}<b>${esc(M.cam[1])}</b>${esc(M.cam[2])}</div>` : '';
     const foot = (S.toast || S.heard)
-      ? `${S.toast ? `<span class="toast ${S.toast.text !== lastToast ? 'enter' : ''}">${icon('check', '', 6)}${esc(S.toast.text)}</span>` : '<span></span>'}${S.heard ? `<span class="pill voice">${icon('mic', '', 4)}שמעתי: "${esc(S.heard.text)}"</span>` : ''}`
-      : `<div class="next">${M.next ? `${icon('arrow', '', 4)}<span><b>הבא:</b> ${esc(M.next)}</span>` : ''}</div>${M.voice ? `<span class="pill voice">${icon('mic', '', 4)}${esc(M.voice)}</span>` : ''}`;
+      ? `${S.toast ? `<span class="toast ${S.toast.text !== lastToast ? 'enter' : ''}">${icon('check', '', 6)}${esc(S.toast.text)}</span>` : '<span></span>'}<div class="voice2">${micPill()}${S.heard ? `<span class="pill voice">${icon('mic', '', 4)}שמעתי: "${esc(S.heard.text)}"</span>` : ''}</div>`
+      : `<div class="next">${M.next ? `${icon('arrow', '', 4)}<span><b>הבא:</b> ${esc(M.next)}</span>` : ''}</div><div class="voice2">${micPill()}${M.voice ? `<span class="pill voice">${icon('mic', '', 4)}${esc(M.voice)}</span>` : ''}</div>`;
     main = `<section class="panel" id="main">
       <div class="head"><div class="now"><span class="pill">${esc(M.pill)}</span>${esc(M.nowText)}</div>${dots}</div>
       <div class="body"><div class="text"><h1>${esc(M.title)}</h1><div class="sub">${esc(M.sub)}</div>${cam}</div>${icon(M.art, 'art', 2.6)}</div>
@@ -1438,7 +1393,7 @@ function render() {
       </div>${left}</div>`;
   }
 
-  $('wall').innerHTML = dishes + main + timers + pop;
+  patchWall(dishes + main + timers + pop);
   const mainEl = $('main');
   const aKey = A ? JSON.stringify([A.kind, A.h]) : '';
   if (A && aKey !== lastAlert) mainEl.classList.add('enter');
@@ -1448,11 +1403,7 @@ function render() {
   lastPop = P ? JSON.stringify([P.ask, P.h]) : '';
   lastToast = S.toast ? S.toast.text : '';
   if (popOn) { const p = $('pop'); p.style.left = (mainEl.offsetLeft - 20) + 'px'; p.style.width = (mainEl.offsetWidth + 40) + 'px'; mainEl.style.visibility = 'hidden'; }
-  document.querySelectorAll('#main h1').forEach((h) => {
-    h.style.whiteSpace = 'nowrap'; let s = parseFloat(getComputedStyle(h).fontSize);
-    while (h.scrollWidth > h.clientWidth + 1 && s > 72) { s -= 2; h.style.fontSize = s + 'px'; }
-    if (h.scrollWidth > h.clientWidth + 1) h.style.whiteSpace = 'normal';
-  });
+  fitMain();
   tickTimers();
   $('plan').innerHTML = S.finished ? '<li>הכול מוכן.</li>' : V.seq.map((i) => `<li><time>${hhmm((now() + i.start) * 1000)}</time><span>${esc(STEPS[i.id].title)} <span class="d">· ${esc(DISHES[STEPS[i.id].dish].name)}</span></span></li>`).join('');
   $('doughBtn').classList.toggle('on', S.photoFor === 'dough');
@@ -1506,38 +1457,23 @@ addEventListener('resize', layout);
 document.addEventListener('fullscreenchange', layout);
 const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
 
-/* ---------- dictation (Claude) ---------- */
-let dict = null, listening = false, micOff = false, diagText = '';
+/* ---------- live conversation controls ---------- */
+let micReady = false;
 window.rtlogDraw = () => { const el = $('rtLog'); if (!el || !$('dbg').open) return; el.textContent = window.RT_LOG.slice().reverse().map((x) => `${x.t.toLocaleTimeString('he-IL')}  ${x.kind}: ${x.text}`).join('\n'); };
 function drawQuota() {
   const q = window.RT_QUOTA && window.RT_QUOTA(), el = $('quota'); if (!q || !el || PROJ) return;
-  el.textContent = !window.RT_CFG.key ? '' : q.out ? `המכסה היומית החינמית נגמרה בשני המודלים. מתאפסת ב־${q.resetAt}. עד אז פקודות קול ("סיימתי", "טיפלתי", "מה עכשיו") עובדות, בלי מצלמה.` : `Gemini היום: ${q.used} מתוך ${q.rpd} בקשות (${q.model.includes('lite') ? 'מהיר' : 'מדויק'}). מתאפס ב־${q.resetAt}.`;
+  el.textContent = !window.RT_CFG.key ? '' : q.out ? `המכסה היומית החינמית נגמרה בשני המודלים. מתאפסת ב־${q.resetAt}. עד אז אפשר להקליד פקודות ("סיימתי", "טיפלתי"), בלי מצלמה.` : `Gemini היום: ${q.used} מתוך ${q.rpd} בקשות (${q.model.includes('lite') ? 'מהיר' : 'מדויק'}). מתאפס ב־${q.resetAt}.`;
 }
 setInterval(drawQuota, 2000);
 document.addEventListener('toggle', (e) => { if (e.target && e.target.id === 'dbg') window.rtlogDraw(); }, true);
 document.addEventListener('click', (e) => {
   if (e.target && e.target.id === 'dbgCopy') { const t = window.RT_LOG.map((x) => `${x.t.toLocaleTimeString('he-IL')} ${x.kind}: ${x.text}`).join('\n'); navigator.clipboard?.writeText(t).then(() => (e.target.textContent = 'הועתק. הדביקו לי בצ׳אט'), () => {}); }
 });
-function micDiag(t) { diagText = t; const d = $('micDiag'); if (d) d.textContent = t || (listening ? 'מקשיבה' : micOff ? 'המיקרופון כבוי' : 'מדליקה מיקרופון…'); }
-function micUi() {
-  $('mic').querySelector('span').textContent = listening ? 'המיקרופון דלוק (לחיצה מכבה)' : 'להדליק מיקרופון';
-  $('mic').classList.toggle('on', listening); $('mic').classList.toggle('main', !listening);
-  if (!diagText) micDiag('');
-  $('fsMic').textContent = listening ? 'מקשיבה (רווח)' : 'מיקרופון (רווח)';
-}
 function toggleMic() {
   audio();
-  if (window.RT_VOICE && window.RT_VOICE.on) return window.RT_VOICE.mute();
-  if (!dict) { $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.'; return; }
-  if (listening) { micOff = true; dict.stop().catch(() => {}); return; }
-  micOff = false;
-  dict.start().catch((e) => {
-    $('micNote').textContent = e && e.code === 'not_granted' ? 'המיקרופון לא אושר. אפשר להקליד פקודות בתיבה.' : 'המיקרופון לא נפתח. נסו ללחוץ שוב.';
-  });
+  const V = window.RT_VOICE; if (!V) return;
+  if (V.on) V.mute(); else V.start();
 }
-
-/* ---------- controls ---------- */
-$('mic').addEventListener('click', toggleMic);
 $('fsMic').addEventListener('click', toggleMic);
 $('fs').addEventListener('click', () => { audio(); toggleFs(); });
 $('fsExit').addEventListener('click', toggleFs);
@@ -1545,11 +1481,6 @@ $('fsShot').addEventListener('click', () => $('file').click());
 $('mode').addEventListener('click', () => { S.mode = S.mode === 'dark' ? 'light' : 'dark'; render(); });
 $('pace').addEventListener('change', (e) => { S.pace = +e.target.value; note(`מהירות הדגמה: פי ${S.pace}`); render(); });
 $('reset').addEventListener('click', () => { const keep = { mode: S.mode, pace: S.pace }; S = Object.assign(fresh(), keep); riseRef = null; note('התחלה מחדש'); render(); });
-$('talk').addEventListener('click', () => {
-  talkOn = !talkOn; $('talk').setAttribute('aria-pressed', String(talkOn));
-  $('talk').querySelector('span').textContent = talkOn ? 'הקראה בקול: פועלת' : 'הקראה בקול: כבויה';
-  if (!talkOn) { queue.length = 0; tts?.stop?.(); window.speechSynthesis?.cancel(); } else { audio(); say('הקראה בקול פועלת.', 'ok'); }
-});
 $('recipe').value = recipeId;
 $('recipe').addEventListener('change', (e) => { try { localStorage.setItem('rt-recipe', e.target.value); } catch (er) {} window.claude?.hot?.snapshot?.(() => ({})); S = null; location.reload(); });
 if (!ORDER.some((x) => STEPS[x].rise)) $('doughBtn').style.display = 'none';
@@ -1720,7 +1651,7 @@ function camCaption() {
   const src = fromFile() ? 'סרטון' : 'מצלמה';
   if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "טיפלתי" כדי להמשיך' : ''}`;
   else if (!window.RT_CFG.key) c.innerHTML = `${src} פועל · <b>הדביקו מפתח Gemini</b> כדי שהמערכת תבין מה היא רואה`;
-  else if (window.RT_QUOTA().out) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה היומית החינמית של Gemini נגמרה, אז אני לא רואה עכשיו. היא מתאפסת ב־${window.RT_QUOTA().resetAt}. פקודות קול עובדות.`;
+  else if (window.RT_QUOTA().out) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה היומית החינמית של Gemini נגמרה, אז אני לא רואה עכשיו. היא מתאפסת ב־${window.RT_QUOTA().resetAt}. פקודות מוקלדות עובדות.`;
   else if (window.RT_WAIT() > 2 && !window.RT_CAN(2)) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה החינמית של Gemini מאטה אותי. ממשיכה לבד בעוד ${window.RT_WAIT()} שניות`;
   else if (!S.started) c.innerHTML = `${src} פועל · אמרו "מתחילים"`;
   else if (S.current) c.innerHTML = `<b>${esc(STEPS[S.current].title)}</b>${S.coach ? ' · ' + esc(S.coach) : S.seen ? ' · ' + esc(S.seen) : ' · מסתכלת…'}`;
@@ -1786,15 +1717,15 @@ try { const lm = sessionStorage.getItem('rt-live-model'); if (lm) $('liveModel')
 $('liveBtn').addEventListener('click', () => { audio(); window.RT_VOICE.on ? window.RT_VOICE.stop() : window.RT_VOICE.start(); });
 $('liveMute').addEventListener('click', () => window.RT_VOICE.mute());
 addEventListener('pagehide', () => window.RT_VOICE && window.RT_VOICE.on && window.RT_VOICE.stop());
-$('hushBtn').addEventListener('click', () => { CMD.hush(); window.rtlog('דיבור', 'נלחץ שקט'); });
+$('hushBtn').addEventListener('click', () => { window.RT_VOICE?.cut(); window.rtlog('שיחה חיה', 'נלחץ שקט'); });
 $('projTab').addEventListener('click', () => {
   const w = window.open(location.pathname + location.search + '#projector', 'rt-projector', 'popup,width=1400,height=420');
-  if (!w) $('micNote').textContent = 'הדפדפן חסם פתיחת חלון. אשרו חלונות קופצים לאתר הזה ונסו שוב.';
+  if (!w) $('liveState').textContent = 'הדפדפן חסם פתיחת חלון. אשרו חלונות קופצים לאתר הזה ונסו שוב.';
   setTimeout(() => render(), 600);
 });
 if (wallBus) wallBus.onmessage = (e) => {
   const m = e.data || {};
-  if (PROJ && typeof m.html === 'string') { $('stage').className = String(m.cls || ''); $('wall').innerHTML = m.html; tickTimers(); }
+  if (PROJ && typeof m.html === 'string') { $('stage').className = String(m.cls || ''); patchWall(m.html); fitMain(); tickTimers(); }
   if (!PROJ && m.hello) render();
 };
 
@@ -1835,9 +1766,15 @@ const Voice = (() => {
   const state = (t) => { const el = $('liveState'); if (el) el.textContent = t; };
   const ui = () => {
     const on = !!s; $('liveBtn').querySelector('span').textContent = on ? 'סיום שיחה חיה' : 'שיחה חיה עם רטטוי';
+    $('liveBtn').classList.toggle('on', on); $('liveBtn').classList.toggle('main', !on);
+    $('fsMic').textContent = !on ? 'שיחה חיה (רווח)' : muted ? 'מיקרופון מושתק (רווח)' : 'מקשיבה (רווח)';
+    micSync();
     $('liveBtn').setAttribute('aria-pressed', String(on)); $('liveMute').style.display = on ? '' : 'none';
     $('liveMute').querySelector('span').textContent = muted ? 'להפעיל מיקרופון' : 'השתקת מיקרופון';
   };
+  let lastReady = null;
+  /* the projector shows only two states: listening, or not */
+  function micSync() { const r = !!(s && s.ready && !muted); if (r !== lastReady) { lastReady = r; window.RT_ON_MIC && window.RT_ON_MIC(r); } }
   const send = (o) => { if (s && s.ws && s.ws.readyState === 1) { s.ws.send(JSON.stringify(o)); return true; } return false; };
 
   /* ---------- tools: the only way the conversation can change the kitchen ---------- */
@@ -1992,7 +1929,7 @@ const Voice = (() => {
       if (s !== me) return;
       if ('setupComplete' in r) {
         clearTimeout(me.timeout); me.ready = true; retries = 0;
-        log(`מחובר · ${model}${useBehavior ? '' : ' · כלים בלי BLOCKING'}`); state('מקשיבה. מדברים רגיל, בלי מילת הפעלה'); return;
+        log(`מחובר · ${model}${useBehavior ? '' : ' · כלים בלי BLOCKING'}`); state('מקשיבה. מדברים רגיל, בלי מילת הפעלה'); micSync(); return;
       }
       if (r.error) log('שגיאה: ' + red(JSON.stringify(r.error)).slice(0, 220));
       if (r.sessionResumptionUpdate) { const u = r.sessionResumptionUpdate; if (u.resumable && u.newHandle) handle = u.newHandle; }
@@ -2013,10 +1950,10 @@ const Voice = (() => {
       log(`החיבור נסגר · ${e.code}${why ? ' · ' + why.slice(0, 200) : ''}`);
       if (!me.ready && useBehavior && /behavior|BLOCKING/i.test(why)) { useBehavior = false; log('המודל לא מקבל behavior, מנסה בלי'); return reconnect(true); }
       if (me.ready && textVia === 'clientContent' && /client_?content|clientContent/i.test(why)) { textVia = 'realtimeInput'; return reconnect(); }
-      if (/quota|RESOURCE_EXHAUSTED|exceeded/i.test(why)) { state('המכסה החינמית של השיחה החיה נגמרה. חזרתי למיקרופון הרגיל'); return stop(true); }
-      if (/API key|PERMISSION|not found|not supported|unsupported/i.test(why) || !me.ready) { state('השיחה החיה לא נפתחה: ' + (why || 'קוד ' + e.code) + '. חזרתי למיקרופון הרגיל'); return stop(true); }
+      if (/quota|RESOURCE_EXHAUSTED|exceeded/i.test(why)) { state('המכסה החינמית של השיחה החיה נגמרה. אפשר לנסות שוב בכפתור'); return stop(true); }
+      if (/API key|PERMISSION|not found|not supported|unsupported/i.test(why) || !me.ready) { state('השיחה החיה לא נפתחה: ' + (why || 'קוד ' + e.code) + '. אפשר לנסות שוב בכפתור'); return stop(true); }
       if (want && retries < 3) { retries++; return reconnect(); }
-      state('השיחה החיה נותקה. חזרתי למיקרופון הרגיל'); stop(true);
+      state('השיחה החיה נותקה. אפשר לנסות שוב בכפתור'); stop(true);
     };
     const src = me.ctx.createMediaStreamSource(me.stream), proc = me.ctx.createScriptProcessor(4096, 1, 1), sink = me.ctx.createGain();
     sink.gain.value = 0; src.connect(proc); proc.connect(sink); sink.connect(me.ctx.destination);
@@ -2027,7 +1964,7 @@ const Voice = (() => {
     };
   }
   function reconnect(fresh = false) {
-    const old = s; if (!old) return; old.closing = true;
+    const old = s; if (!old) return; old.closing = true; old.ready = false; micSync();
     try { old.proc && old.proc.disconnect(); old.src && old.src.disconnect(); } catch (e) {}
     clearTimeout(old.timeout); try { old.ws && old.ws.close(); } catch (e) {}
     if (fresh) handle = '';
@@ -2043,9 +1980,8 @@ const Voice = (() => {
       try { old.ws && old.ws.close(); } catch (e) {}
     }
     handle = ''; $('liveSaid').textContent = '';
-    if (!fallback) state('שיחה חיה כבויה. המיקרופון הרגיל פועל');
+    if (!fallback) state('השיחה החיה כבויה. לחצו על הכפתור (או רווח) כדי לדבר עם רטטוי');
     ui(); window.RT_LIVE_ON = false;
-    if (dict && !micOff) dict.start().catch(() => {});
   }
   return {
     get on() { return !!s; },
@@ -2053,12 +1989,10 @@ const Voice = (() => {
     capture: (text) => capture && capture.push(text),
     async start() {
       if (s) return; want = true; retries = 0; window.RT_LIVE_ON = true;
-      if (dict) await dict.stop().catch(() => {});
-      queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {}
       open(false);
     },
     stop: () => stop(false),
-    mute(v = !muted) { if (!s) return; muted = v; state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה'); ui(); log(muted ? 'מיקרופון מושתק' : 'מיקרופון פעיל'); },
+    mute(v = !muted) { if (!s) return; muted = v; state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. מדברים רגיל, בלי מילת הפעלה'); ui(); log(muted ? 'מיקרופון מושתק' : 'מיקרופון פעיל'); },
     cut() { clearAudio(); },
     /* events from the state manager: danger first, no repeats, the screen alert never waits for the voice */
     notify(text, level = 'info') {
@@ -2077,12 +2011,13 @@ const Voice = (() => {
   };
 })();
 window.RT_VOICE = Voice;
+window.RT_ON_MIC = (r) => { micReady = r; render(); };
 
 (async () => {
-  if (!window.claude?.use) { $('micNote').textContent = 'הדף פתוח מחוץ ל־Claude: דיבור, הקראה ובדיקת תמונות לא זמינים. אפשר להקליד פקודות.'; return; }
+  if (!window.claude?.use) return;
   if (PROJ) return;
-  const [smp, d, t, rm, as] = await Promise.all([claude.use('sample'), claude.use('dictation'), claude.use('tts'), claude.use('room'), claude.use('assets')].map((p) => p.catch(() => null)));
-  sample = smp; tts = t; dict = d; room = rm; assets = as;
+  const [smp, rm, as] = await Promise.all([claude.use('sample'), claude.use('room'), claude.use('assets')].map((p) => p.catch(() => null)));
+  sample = smp; room = rm; assets = as;
   if (PHONE) {
     const ui = phoneBoot();
     if (!room) { ui.status('אין חיבור למחשב מהטלפון הזה. פתחו את הקישור כשאתם מחוברים לאותו חשבון Claude.'); return; }
@@ -2100,38 +2035,6 @@ window.RT_VOICE = Voice;
   } 
   if (sample) { try { canImages = !!(await sample.limits()).images; } catch (e) { canImages = false; } }
   
-  if (dict) {
-    dict.onState(({ state, reason }) => {
-      listening = state === 'listening' || state === 'restarting'; micUi();
-      $('micDot').className = state === 'listening' ? 'on' : state === 'restarting' || state === 'held' ? 'wait' : '';
-      if (state === 'held') micDiag('מדברת עכשיו. אשמע אתכם מיד כשאסיים (או לחצו "שקט")');
-      else if (state === 'listening' && diagText.startsWith('מדברת')) micDiag('');
-      if (state === 'idle' && reason === 'not_granted') $('micNote').textContent = 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון.';
-      else if (listening) $('micNote').textContent = 'המיקרופון דלוק כל הזמן. מדברים רגיל, ובסוף משפט אני מגיבה: "סיימתי", "מה עושים עכשיו?", "כמה קוקוס?".';
-      else if (state === 'held') {}
-      else if (!micOff) $('micNote').textContent = 'מדליקה את המיקרופון מחדש…';
-    });
-    dict.onPartial(({ text }) => { $('heard').textContent = '… ' + text; micDiag('שומעת…'); });
-    dict.onFinal(({ text }) => {
-      const c = parse(text).cmd;
-      if (isEcho(text)) { window.rtlog('שמעתי', `"${text}" · זה הקול שלי, מתעלמת`); micDiag('התעלמתי מהקול של המערכת עצמה'); return; }
-      const talking = speaking || Date.now() < speakingUntil;
-      if (talking && ['none', 'ask'].includes(c)) { window.rtlog('שמעתי', `"${text}" · בזמן שדיברתי, מתעלמת`); micDiag('בזמן שאני מדברת אני מגיבה רק לפקודות קצרות'); return; }
-      window.rtlog('שמעתי', `"${text}" · ${c !== 'none' ? 'פקודה: ' + c : window.RT_CAN && window.RT_CAN(0) ? 'שולחת ל־Gemini להבנה' : 'לא פקודה, ו־Gemini לא זמין עכשיו'}`);
-      micDiag(''); onVoice(text);
-    });
-    dict.onError?.(({ error }) => {
-      const M = { network: 'אין חיבור לשירות זיהוי הדיבור של כרום (צריך אינטרנט, ובדפדפן Chrome ולא Edge)', 'audio-capture': 'לא נמצא מיקרופון. בדקו שהמיקרופון מחובר ונבחר ב־Windows', 'language-not-supported': 'הדפדפן לא תומך בזיהוי עברית', 'not-allowed': 'כרום חסם את המיקרופון. לחצו על סמל המנעול ליד הכתובת ואשרו מיקרופון' };
-      micDiag(error ? (M[error] || 'שגיאת מיקרופון: ' + error) : '');
-    });
-    if (!PROJ) {
-      dict.start().catch(() => {});
-      const wake = () => { if (!listening && !micOff && !window.RT_LIVE_ON) dict.start().catch(() => {}); };
-      addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-      setInterval(() => { if (!listening && !micOff && !window.RT_LIVE_ON && document.visibilityState === 'visible') dict.start().catch(() => {}); }, 4000);
-    }
-  } else $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.';
-  if (!tts && !('speechSynthesis' in window)) $('talk').hidden = true;
 })();
 }
 </script>
