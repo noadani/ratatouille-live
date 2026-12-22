@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>רטטוי חי</title>
 <meta name="description" content="עוזר מטבח קולי לסלט ירקות ולחמניות, שמוצג כפס רחב למקרן מעל השיש. מדברים איתו בעברית (סיימתי, עוד 5 דקות, טיימר), הוא מסדר את סדר העבודה בין שתי המנות, מנהל טיימרים, מקריא הוראות, ובודק צילום מהמטבח כדי לזהות שסיימתם שלב, טעות או סכנה. Kitchen assistant, cooking coach, projector display, voice timer.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob: mediastream:; connect-src https://generativelanguage.googleapis.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob: mediastream:; connect-src https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Rubik:wght@300..900&display=swap">
 <style>
@@ -302,7 +302,14 @@ input[type=text], input[type=password], select { font: 16px var(--text); backgro
       <button id="hushBtn" type="button">שקט</button>
     </div>
     <p class="hint" style="margin-top:8px"><span id="micDot"></span> <span id="micDiag">המיקרופון כבוי</span></p>
+    <div class="row" style="margin-top:10px">
+      <button id="liveBtn" type="button" aria-pressed="false"><span>שיחה חיה עם רטטוי</span></button>
+      <button id="liveMute" type="button" style="display:none"><span>השתקת מיקרופון</span></button>
+      <input id="liveModel" type="text" dir="ltr" value="gemini-4-live" aria-label="מודל לשיחה חיה" autocomplete="off" style="flex:0 1 160px">
+    </div>
+    <p class="hint" style="margin-top:6px" id="liveState">שיחה חיה כבויה. היא משתמשת באותו מפתח Gemini, ובזמן שהיא פועלת המיקרופון הרגיל כבוי.</p>
     <p class="live" id="heard" aria-live="polite"></p>
+    <p class="hint" id="liveSaid" aria-live="polite"></p>
     <details id="dbg" style="margin-top:8px"><summary>יומן תקלות: מה המיקרופון שמע ומה Gemini ענה</summary>
       <div class="row" style="margin:6px 0"><button id="dbgCopy" type="button">העתקת היומן</button></div>
       <pre id="rtLog" dir="rtl" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:13px;margin:0"></pre></details>
@@ -808,6 +815,9 @@ const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 let lastSpokeAt = 0, tts = null, talkOn = true, speakingUntil = 0, sayingNow = '', lastSaid = '';
 const queue = []; let speaking = false;
 function say(text, ch = 'info') {
+  const V = window.RT_VOICE;
+  if (V && V.capturing) { chime(ch); V.capture(text); return; }
+  if (V && V.on) { chime(ch); if (talkOn) V.notify(text, ch); return; }
   chime(ch); if (!talkOn || !text) return;
   if (ch === 'info') for (let i = queue.length - 1; i >= 0; i--) if (queue[i].ch === 'info') queue.splice(i, 1);
   queue.push({ text, ch }); while (queue.length > 3) queue.shift();
@@ -1051,7 +1061,7 @@ const CMD = {
     note(`טיימר חדש: ${label}, ${minutes} דקות`); say(`הפעלתי טיימר ל${minutes} דקות.`, 'ok');
   },
   mode({ value }) { S.mode = value; },
-  hush() { queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {} tts?.stop?.(); },
+  hush() { queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {} tts?.stop?.(); window.RT_VOICE?.cut(); },
   ask({ question }) { answer(question); },
 };
 
@@ -1146,7 +1156,7 @@ let lastComment = { text: '', at: 0 };
 function applyCheck(sid, r, secs, live = false) {
   const conf = +r.confidence || 0, file = live && typeof fromFile === 'function' && fromFile();
   S.seen = String(r.seen_he || '').replace(/\.$/, '').slice(0, 80);
-  S.seenOk = !r.mistake;
+  S.seenOk = !r.mistake; S.seenAt = Date.now(); S.seenConf = conf;
   const comment = String(r.comment_he || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (comment) S.coach = comment;
   const hz = (r.hazards || []).filter((h) => HAZARDS[h] && !suppressed('hz:' + h));
@@ -1517,6 +1527,7 @@ function micUi() {
 }
 function toggleMic() {
   audio();
+  if (window.RT_VOICE && window.RT_VOICE.on) return window.RT_VOICE.mute();
   if (!dict) { $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.'; return; }
   if (listening) { micOff = true; dict.stop().catch(() => {}); return; }
   micOff = false;
@@ -1771,6 +1782,10 @@ $('keyBtn').addEventListener('click', async () => {
   catch (e) { $('keyNote').textContent = errText(e) + (e && e.message ? ' · ' + String(e.message).slice(0, 120) : ''); }
 });
 
+try { const lm = sessionStorage.getItem('rt-live-model'); if (lm) $('liveModel').value = lm; } catch (e) {}
+$('liveBtn').addEventListener('click', () => { audio(); window.RT_VOICE.on ? window.RT_VOICE.stop() : window.RT_VOICE.start(); });
+$('liveMute').addEventListener('click', () => window.RT_VOICE.mute());
+addEventListener('pagehide', () => window.RT_VOICE && window.RT_VOICE.on && window.RT_VOICE.stop());
 $('hushBtn').addEventListener('click', () => { CMD.hush(); window.rtlog('דיבור', 'נלחץ שקט'); });
 $('projTab').addEventListener('click', () => {
   const w = window.open(location.pathname + location.search + '#projector', 'rt-projector', 'popup,width=1400,height=420');
@@ -1794,6 +1809,274 @@ function boot(data) {
   document.fonts?.ready.then(() => { layout(); render(); });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+
+/* ================= live conversation with Ratatouille (Gemini Live) =================
+   One audio session: the microphone streams to Gemini, Gemini answers in its own voice, and the cook can cut in at any time.
+   Gemini never changes the kitchen by itself: it asks the existing state manager through tools (CMD), and only the result
+   that the state manager returns is reported back. While this runs, the browser recogniser and the browser voice are off. */
+const VOICE_PERSONA = 'את רטטוי, שפית מקצועית ומנוסה המלווה את המשתמשת בגובה העיניים. דברי בעברית ישראלית מדוברת, בקול חם, בוגר ומרגיע, בקצב טבעי ושיחתי ובהומור עדין. התאימי את הפירוט לניסיון ולצורך המשתמשת. אל תקריאי רשימות ארוכות, אל תחזרי על עצמך ואל תמלאי שתיקות. אין מילת הפעלה. הגיבי לפניות מתוך ההקשר; אם לא ברור שהדיבור מיועד לך, העדיפי שתיקה או בירור קצר כשנדרש. אפשרי קטיעה. אל תטעני שאת רואה דבר שלא התקבל ממודול הראייה. אל תמציאי מצב מתכון, כמויות או טיימרים. בקשי הבהרה כאשר חסר מידע מהותי. התראות סכנה קצרות וברורות קודמות לשיחה רגילה. אל תשני מצב מערכת ללא פעולה מאומתת של מנהל המצב. אם פעולה נכשלה, אל תטעני שהצליחה. שיחת חולין קצרה מותרת כל עוד אינה מפריעה לבישול.';
+const VOICE_RULES = [
+  'כללי עבודה עם המערכת:',
+  '- לפני כל תשובה על מצב הבישול, השלב הנוכחי, כמויות, טיימרים או מה שהמצלמה ראתה, קראי ל־get_cooking_state. אל תסתמכי על הזיכרון.',
+  '- כל שינוי (התחלה, מעבר שלב, אישור התראה, טיימר) נעשה רק דרך הכלים. אחרי קריאה לכלי, אמרי רק את מה שהכלי החזיר. אם ok=false, אמרי שזה לא הצליח ולמה.',
+  '- המשתמשת אומרת "סיימתי" או "עשיתי" על השלב הנוכחי: complete_current_step. "טיפלתי", "הוספתי", "תיקנתי" כשיש התראה: confirm_alert_handled.',
+  '- מה שהמצלמה ראתה מגיע רק מ־camera ב־get_cooking_state, עם גיל וביטחון. ביטחון נמוך או תצפית ישנה: אמרי "נראה לי" או שאלי, ואל תקבעי.',
+  '- הודעות שמתחילות ב־[מערכת] הן מהמערכת ולא מהמשתמשת. סכנה: אמרי מיד, במשפט אחד קצר. תזכורת או תיקון: במשפט אחד. הערת מצלמה: רק אם זה לא קוטע אותה.',
+  '- החלפת מצרך: הציעי תחליף מהידע שלך והסבירי בקצרה. זה לא משנה את המתכון במערכת, ואל תטעני שעדכנת אותו.',
+  '- דיבור שלא מופנה אלייך (שיחה עם מישהו אחר, חשיבה בקול): שתקי.',
+].join('\n');
+
+const Voice = (() => {
+  const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+  let s = null, handle = '', want = false, muted = false, capture = null, retries = 0, useBehavior = true, textVia = 'clientContent';
+  const recent = new Map();
+  const log = (t) => window.rtlog('שיחה חיה', t);
+  const red = (v) => { const k = window.RT_CFG.key; return k ? String(v).split(k).join('[מפתח]') : String(v); };
+  const state = (t) => { const el = $('liveState'); if (el) el.textContent = t; };
+  const ui = () => {
+    const on = !!s; $('liveBtn').querySelector('span').textContent = on ? 'סיום שיחה חיה' : 'שיחה חיה עם רטטוי';
+    $('liveBtn').setAttribute('aria-pressed', String(on)); $('liveMute').style.display = on ? '' : 'none';
+    $('liveMute').querySelector('span').textContent = muted ? 'להפעיל מיקרופון' : 'השתקת מיקרופון';
+  };
+  const send = (o) => { if (s && s.ws && s.ws.readyState === 1) { s.ws.send(JSON.stringify(o)); return true; } return false; };
+
+  /* ---------- tools: the only way the conversation can change the kitchen ---------- */
+  const NOARG = undefined;
+  const decl = (name, description, parameters, action = true) => {
+    const d = { name, description }; if (parameters) d.parameters = parameters;
+    if (action && useBehavior) d.behavior = 'BLOCKING';
+    return d;
+  };
+  const toolDecls = () => [{ functionDeclarations: [
+    decl('get_cooking_state', 'Current cooking state from the state manager: recipe, all steps with quantities and status, current step, timers, alert on screen, last camera observation with its age and confidence.', NOARG, false),
+    decl('start_cooking', 'Start cooking the selected recipe (the cook said "מתחילים" or similar).'),
+    decl('complete_current_step', 'The cook finished the current step and wants to move on.'),
+    decl('confirm_alert_handled', 'The cook dealt with the alert on screen (added the missing thing, fixed the mistake, moved away from the danger, or the timer finished and they checked).'),
+    decl('set_timer', 'Start a new kitchen timer.', { type: 'OBJECT', properties: { minutes: { type: 'NUMBER', description: 'length in minutes, may be fractional' }, label: { type: 'STRING', description: 'short Hebrew name, 1-2 words, or empty' } }, required: ['minutes'] }),
+    decl('add_time', 'Add minutes to the timer that is waiting now (or to the timer that just finished).', { type: 'OBJECT', properties: { minutes: { type: 'NUMBER' } }, required: ['minutes'] }),
+    decl('cancel_timer', 'Cancel a timer the cook set (not a recipe timer).', { type: 'OBJECT', properties: { label: { type: 'STRING', description: 'name of the timer as shown, or empty for the latest' } } }),
+  ] }];
+
+  function snapshot() {
+    const t = now(), plan = makePlan();
+    return {
+      recipe: RECIPE.name, started: !!S.started, finished: !!S.finished,
+      steps: recipeContext(),
+      current_step: S.current ? { title: STEPS[S.current].title, instructions: STEPS[S.current].sub || '', stage: DISHES[STEPS[S.current].dish].name } : null,
+      next_steps: plan.seq.map((i) => i.id).filter((x) => x !== S.current && !(x in S.done)).slice(0, 3).map((x) => STEPS[x].title),
+      timers: [
+        ...Object.entries(S.running).map(([sid, r]) => ({ name: STEPS[sid].timer, kind: 'recipe', seconds_left: Math.max(0, Math.round(r.ends - t)) })),
+        ...S.userTimers.map((u) => ({ name: u.name, kind: 'cook', seconds_left: Math.max(0, Math.round(u.ends - t)), finished: !!u.done })),
+      ],
+      alert_on_screen: S.alert ? { level: S.alert.level, title: S.alert.h, detail: S.alert.sub } : null,
+      camera: S.seenAt ? { observation: S.seen || '', seconds_ago: Math.round((Date.now() - S.seenAt) / 1000), confidence: S.seenConf ?? null, note: 'from the vision module, may be wrong' } : { observation: null, note: 'no camera observation yet' },
+    };
+  }
+  function run(fn) {
+    const said = []; capture = said;
+    try { fn(); } finally { capture = null; }
+    render(); return said;
+  }
+  const timersLeft = () => Object.values(S.running).reduce((a, r) => a + r.ends, 0) + S.userTimers.reduce((a, u) => a + u.ends, 0);
+  function doTool(name, a = {}) {
+    if (name === 'get_cooking_state') return snapshot();
+    const b = { cur: S.current, done: Object.keys(S.done).length, alert: S.alert && S.alert.h, n: S.userTimers.length, left: timersLeft(), started: S.started };
+    let said = [], ok = false, reason = '';
+    if (name === 'start_cooking') {
+      if (S.started && !S.alert && !S.pop) return { ok: false, reason: 'already cooking', current_step: S.current && STEPS[S.current].title };
+      said = run(() => CMD.start()); ok = S.started && (!b.started || S.current !== b.cur || !S.alert);
+    } else if (name === 'complete_current_step') {
+      said = run(() => CMD.next()); ok = S.current !== b.cur || Object.keys(S.done).length > b.done || (!!b.alert && !S.alert);
+      if (!ok) reason = said.join(' ') || 'nothing to complete';
+    } else if (name === 'confirm_alert_handled') {
+      if (!S.alert) return { ok: false, reason: 'no alert on screen' };
+      said = run(() => CMD.handled()); ok = !S.alert || S.alert.h !== b.alert;
+    } else if (name === 'set_timer') {
+      const m = +a.minutes;
+      if (!(m > 0 && m <= 600)) return { ok: false, reason: 'minutes must be between 0 and 600' };
+      const label = String(a.label || '').trim().slice(0, 14) || 'טיימר';
+      said = run(() => CMD.timer({ minutes: Math.round(m * 60) / 60, label })); ok = S.userTimers.length > b.n;
+      if (ok) note(`טיימר מהשיחה: ${label}, ${m} דקות`);
+    } else if (name === 'add_time') {
+      const m = +a.minutes;
+      if (!(m > 0 && m <= 240)) return { ok: false, reason: 'minutes must be between 0 and 240' };
+      said = run(() => CMD.snooze({ minutes: m })); ok = timersLeft() !== b.left || (!!b.alert && !S.alert);
+      if (!ok) reason = 'no timer is waiting right now';
+    } else if (name === 'cancel_timer') {
+      const want = String(a.label || '').trim(), list = S.userTimers.filter((u) => !want || u.name.includes(want) || want.includes(u.name));
+      const t = list[list.length - 1];
+      if (!t) return { ok: false, reason: S.userTimers.length ? 'no timer with that name' : 'no cook timers running (recipe timers cannot be cancelled)' };
+      S.userTimers = S.userTimers.filter((u) => u !== t);
+      if (S.alert && S.alert.timerId === t.id) S.alert = null;
+      toast(`ביטלתי את הטיימר ${t.name}`); note(`טיימר בוטל: ${t.name}`); render(); ok = true;
+    } else return { ok: false, reason: 'unknown tool' };
+    return { ok, reason: ok ? '' : reason, system_message: said.join(' '), state: snapshot() };
+  }
+  function onToolCall(tc) {
+    const out = [];
+    for (const f of tc.functionCalls || []) {
+      let r; try { r = doTool(f.name, f.args || {}); } catch (e) { r = { ok: false, reason: 'error: ' + (e && e.message) }; }
+      log(`כלי ${f.name}${f.args && Object.keys(f.args).length ? ' ' + JSON.stringify(f.args) : ''} → ${'ok' in r ? (r.ok ? 'הצליח' : 'נכשל: ' + r.reason) : 'מצב נשלח'}`);
+      out.push({ id: f.id, name: f.name, response: { result: r } });
+    }
+    send({ toolResponse: { functionResponses: out } });
+  }
+
+  /* ---------- audio ---------- */
+  function pcm16(input, rate) {
+    const len = Math.floor(input.length * 16000 / rate), out = new Int16Array(len);
+    for (let i = 0; i < len; i++) {
+      const a = Math.floor(i * rate / 16000), b = Math.max(a + 1, Math.floor((i + 1) * rate / 16000)); let sum = 0;
+      for (let j = a; j < b; j++) sum += input[j] || 0;
+      const v = Math.max(-1, Math.min(1, sum / (b - a))); out[i] = v < 0 ? v * 32768 : v * 32767;
+    }
+    const by = new Uint8Array(out.buffer); let bin = '';
+    for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function clearAudio() { if (!s) return; for (const n of s.nodes) { try { n.stop(); } catch (e) {} } s.nodes.clear(); s.next = 0; }
+  function play(p) {
+    const raw = atob(p.data), buf = new ArrayBuffer(raw.length), by = new Uint8Array(buf);
+    for (let i = 0; i < raw.length; i++) by[i] = raw.charCodeAt(i);
+    const rate = Number(/rate=(\d+)/.exec(p.mimeType || '')?.[1] || 24000), sm = new Int16Array(buf, 0, by.length >> 1);
+    const ab = s.ctx.createBuffer(1, sm.length, rate), ch = ab.getChannelData(0);
+    for (let i = 0; i < sm.length; i++) ch[i] = sm[i] / 32768;
+    const n = s.ctx.createBufferSource(); n.buffer = ab; n.connect(s.ctx.destination); s.nodes.add(n);
+    n.onended = () => { if (!s) return; s.nodes.delete(n); if (!s.nodes.size) state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. מדברים רגיל, בלי מילת הפעלה'); };
+    s.next = Math.max(s.next, s.ctx.currentTime + 0.03); n.start(s.next); s.next += ab.duration;
+    state('מדברת. אפשר לקטוע אותי בכל רגע');
+  }
+
+  /* ---------- transcripts: shown on screen only, never stored ---------- */
+  function heardText(t) { if (!s || !t) return; s.inText += t; $('heard').innerHTML = `שמעתי: <b>"${esc(s.inText.trim())}"</b>`; }
+  function saidText(t) { if (!s || !t) return; s.outText += t; $('liveSaid').textContent = 'רטטוי: ' + s.outText.trim(); }
+  function turnDone() {
+    if (!s) return;
+    const q = s.inText.trim();
+    if (q) { S.heard = { text: q.slice(0, 80), until: now() + 5 }; render(); }
+    s.inText = ''; s.outText = '';
+  }
+
+  /* ---------- session ---------- */
+  async function open(resume) {
+    const key = window.RT_CFG.key;
+    if (!key) { state('צריך קודם להדביק מפתח Gemini ולחבר'); want = false; return ui(); }
+    const model = ($('liveModel').value || 'gemini-4-live').trim().replace(/^models\//, '');
+    try { sessionStorage.setItem('rt-live-model', model); } catch (e) {}
+    const me = s = { ws: null, ctx: s && resume ? s.ctx : null, stream: s && resume ? s.stream : null, nodes: new Set(), next: 0, ready: false, inText: '', outText: '', cuts: 0 };
+    state(resume ? 'מתחברת מחדש…' : 'מתחברת…'); ui();
+    try {
+      if (!me.ctx) { me.ctx = new AudioContext(); await me.ctx.resume(); }
+      if (!me.stream) me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch (e) {
+      log('מיקרופון: ' + (e && e.name)); state(e && e.name === 'NotAllowedError' ? 'הדפדפן חסם את המיקרופון. אשרו מיקרופון ליד הכתובת ונסו שוב' : 'לא הצלחתי לפתוח מיקרופון');
+      return stop(true);
+    }
+    if (s !== me) return;
+    me.ws = new WebSocket(WS + encodeURIComponent(key));
+    me.timeout = setTimeout(() => { if (s === me && !me.ready) { log('תם זמן החיבור'); state('Google לא ענה. נסו שוב'); stop(true); } }, 20000);
+    me.ws.onopen = () => {
+      const setup = {
+        model: 'models/' + model,
+        generationConfig: { responseModalities: ['AUDIO'] },
+        systemInstruction: { parts: [{ text: VOICE_PERSONA + '\n\n' + VOICE_RULES + '\n\nהמתכון שנבחר (מצב ברגע החיבור; למצב עדכני קראי ל־get_cooking_state):\n' + recipeContext() }] },
+        tools: toolDecls(),
+        inputAudioTranscription: {}, outputAudioTranscription: {},
+        contextWindowCompression: { slidingWindow: {} },
+        sessionResumption: handle ? { handle } : {},
+      };
+      send({ setup });
+    };
+    me.ws.onmessage = async (e) => {
+      let r; try { r = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text()); } catch (er) { return; }
+      if (s !== me) return;
+      if ('setupComplete' in r) {
+        clearTimeout(me.timeout); me.ready = true; retries = 0;
+        log(`מחובר · ${model}${useBehavior ? '' : ' · כלים בלי BLOCKING'}`); state('מקשיבה. מדברים רגיל, בלי מילת הפעלה'); return;
+      }
+      if (r.error) log('שגיאה: ' + red(JSON.stringify(r.error)).slice(0, 220));
+      if (r.sessionResumptionUpdate) { const u = r.sessionResumptionUpdate; if (u.resumable && u.newHandle) handle = u.newHandle; }
+      if (r.goAway) { log('Google יסגור את החיבור בעוד ' + (r.goAway.timeLeft || '?') + ', מתחברת מחדש'); setTimeout(() => s === me && reconnect(), 500); }
+      if (r.toolCall) onToolCall(r.toolCall);
+      if (r.toolCallCancellation) log('Google ביטל קריאה לכלי (הפעולה כבר בוצעה במערכת אם הצליחה)');
+      const c = r.serverContent; if (!c) return;
+      if (c.interrupted) { clearAudio(); me.cuts++; log('נקטעתי · ' + me.cuts); state('מקשיבה'); }
+      if (c.inputTranscription) heardText(c.inputTranscription.text);
+      if (c.outputTranscription) saidText(c.outputTranscription.text);
+      if (!c.interrupted) for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && p.inlineData.mimeType?.startsWith('audio/')) play(p.inlineData);
+      if (c.turnComplete) turnDone();
+    };
+    me.ws.onerror = () => log('שגיאת חיבור');
+    me.ws.onclose = (e) => {
+      if (s !== me || me.closing) return;
+      const why = red(e.reason || '');
+      log(`החיבור נסגר · ${e.code}${why ? ' · ' + why.slice(0, 200) : ''}`);
+      if (!me.ready && useBehavior && /behavior|BLOCKING/i.test(why)) { useBehavior = false; log('המודל לא מקבל behavior, מנסה בלי'); return reconnect(true); }
+      if (me.ready && textVia === 'clientContent' && /client_?content|clientContent/i.test(why)) { textVia = 'realtimeInput'; return reconnect(); }
+      if (/quota|RESOURCE_EXHAUSTED|exceeded/i.test(why)) { state('המכסה החינמית של השיחה החיה נגמרה. חזרתי למיקרופון הרגיל'); return stop(true); }
+      if (/API key|PERMISSION|not found|not supported|unsupported/i.test(why) || !me.ready) { state('השיחה החיה לא נפתחה: ' + (why || 'קוד ' + e.code) + '. חזרתי למיקרופון הרגיל'); return stop(true); }
+      if (want && retries < 3) { retries++; return reconnect(); }
+      state('השיחה החיה נותקה. חזרתי למיקרופון הרגיל'); stop(true);
+    };
+    const src = me.ctx.createMediaStreamSource(me.stream), proc = me.ctx.createScriptProcessor(4096, 1, 1), sink = me.ctx.createGain();
+    sink.gain.value = 0; src.connect(proc); proc.connect(sink); sink.connect(me.ctx.destination);
+    me.src = src; me.proc = proc;
+    proc.onaudioprocess = (ev) => {
+      if (s !== me || !me.ready || muted || me.ws.readyState !== 1) return;
+      if (me.ws.bufferedAmount < 500000) send({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: pcm16(ev.inputBuffer.getChannelData(0), me.ctx.sampleRate) } } });
+    };
+  }
+  function reconnect(fresh = false) {
+    const old = s; if (!old) return; old.closing = true;
+    try { old.proc && old.proc.disconnect(); old.src && old.src.disconnect(); } catch (e) {}
+    clearTimeout(old.timeout); try { old.ws && old.ws.close(); } catch (e) {}
+    if (fresh) handle = '';
+    setTimeout(() => { if (want && s === old) open(true); }, 800);
+  }
+  function stop(fallback = false) {
+    const old = s; if (old) old.closing = true; want = false; s = null; muted = false;
+    if (old) {
+      clearTimeout(old.timeout); for (const n of old.nodes) { try { n.stop(); } catch (e) {} }
+      try { old.proc && old.proc.disconnect(); old.src && old.src.disconnect(); } catch (e) {}
+      old.stream && old.stream.getTracks().forEach((t) => t.stop());
+      old.ctx && old.ctx.close().catch(() => {});
+      try { old.ws && old.ws.close(); } catch (e) {}
+    }
+    handle = ''; $('liveSaid').textContent = '';
+    if (!fallback) state('שיחה חיה כבויה. המיקרופון הרגיל פועל');
+    ui(); window.RT_LIVE_ON = false;
+    if (dict && !micOff) dict.start().catch(() => {});
+  }
+  return {
+    get on() { return !!s; },
+    get capturing() { return !!capture; },
+    capture: (text) => capture && capture.push(text),
+    async start() {
+      if (s) return; want = true; retries = 0; window.RT_LIVE_ON = true;
+      if (dict) await dict.stop().catch(() => {});
+      queue.length = 0; try { speechSynthesis.cancel(); } catch (e) {}
+      open(false);
+    },
+    stop: () => stop(false),
+    mute(v = !muted) { if (!s) return; muted = v; state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה'); ui(); log(muted ? 'מיקרופון מושתק' : 'מיקרופון פעיל'); },
+    cut() { clearAudio(); },
+    /* events from the state manager: danger first, no repeats, the screen alert never waits for the voice */
+    notify(text, level = 'info') {
+      if (!s || !s.ready || !text) return false;
+      const t = Date.now(), last = recent.get(text);
+      if (last && t - last < 30000) return true;
+      if (level === 'info' && s.nodes.size) return true;
+      recent.set(text, t); for (const [k, v] of recent) if (t - v > 120000) recent.delete(k);
+      if (level === 'danger') clearAudio();
+      const tag = level === 'danger' ? '[מערכת · סכנה] אמרי עכשיו במשפט אחד קצר:' : level === 'attn' ? '[מערכת · תזכורת או תיקון] אמרי במשפט אחד:' : level === 'ok' ? '[מערכת · עדכון] אמרי בקצרה ובטבעיות:' : '[מערכת · הערת מצלמה] אמרי בקצרה רק אם זה מתאים עכשיו:';
+      const msg = `${tag} ${text}`;
+      return textVia === 'clientContent'
+        ? send({ clientContent: { turns: [{ role: 'user', parts: [{ text: msg }] }], turnComplete: true } })
+        : send({ realtimeInput: { text: msg } });
+    },
+  };
+})();
+window.RT_VOICE = Voice;
 
 (async () => {
   if (!window.claude?.use) { $('micNote').textContent = 'הדף פתוח מחוץ ל־Claude: דיבור, הקראה ובדיקת תמונות לא זמינים. אפשר להקליד פקודות.'; return; }
@@ -1843,9 +2126,9 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.
     });
     if (!PROJ) {
       dict.start().catch(() => {});
-      const wake = () => { if (!listening && !micOff) dict.start().catch(() => {}); };
+      const wake = () => { if (!listening && !micOff && !window.RT_LIVE_ON) dict.start().catch(() => {}); };
       addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-      setInterval(() => { if (!listening && !micOff && document.visibilityState === 'visible') dict.start().catch(() => {}); }, 4000);
+      setInterval(() => { if (!listening && !micOff && !window.RT_LIVE_ON && document.visibilityState === 'visible') dict.start().catch(() => {}); }, 4000);
     }
   } else $('micNote').textContent = 'זיהוי דיבור עובד בכרום. אפשר להקליד פקודות בתיבה.';
   if (!tts && !('speechSynthesis' in window)) $('talk').hidden = true;
