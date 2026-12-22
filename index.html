@@ -158,6 +158,13 @@ h1 { font-size: 104px; font-weight: 700; line-height: 1.02; }
 #dishes.compact { width: 340px; padding: 24px 22px 20px; }
 #dishes.compact .title { white-space: nowrap; font-size: 24px; }
 #dishes.compact .ready { font-size: 18px; padding: 4px 12px; }
+#dishes.many .dlist { gap: 2px; margin-top: 4px; }
+#dishes.many .drow { padding: 5px 10px; }
+#dishes.many .drow .nm b { font-size: 21px; }
+#dishes.many .drow .nm span { font-size: 16px; }
+#dishes.many .drow .ic { width: 28px; height: 28px; }
+.drow.done { opacity: .6; }
+.drow.done .ic { color: var(--done); }
 .dtabs { list-style: none; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; margin-top: 8px; }
 .dtab { display: flex; align-items: baseline; gap: 12px; font-size: 22px; font-weight: 500; line-height: 1.25; opacity: .7; }
 .dtab .mk { width: 22px; flex: none; display: flex; justify-content: center; align-self: center; }
@@ -529,7 +536,7 @@ const CHOC = {
   one: true,
   name: 'כדורי שוקולד', name_en: 'Chocolate balls (no-bake, Israeli style: Petit Beurre biscuits, chocolate ganache, cocoa and coconut)',
   chips: ['כמה קוקוס לשים?', 'אפשר בלי חמאה?', 'כמה זמן במיקרו?'], end: 'נשמר במקרר עד 6 ימים בקופסה אטומה',
-  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'ganache', name: 'גנאש', icon: 'choc' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  dishes: [{ id: 'base', name: 'טחינת הביסקוויטים', icon: 'cookie' }, { id: 'ganache', name: 'הכנת הגנאש', icon: 'choc' }, { id: 'mix', name: 'ערבוב התערובת', icon: 'mix' }, { id: 'balls', name: 'גלגול וקירור', icon: 'balls' }],
   steps: [
     { id: 'c1', dish: 'base', active: true, minutes: 3, deps: [], title: 'טוחנים את הפתי בר', sub: '2 שרוולים במעבד מזון, בעדינות, ולא עד שזה הופך לחול', art: 'cookie',
       en: 'Grind 2 sleeves of Petit Beurre biscuits gently in a food processor into coarse crumbs (not into fine sand), then move them to a large bowl.',
@@ -548,17 +555,17 @@ const CHOC = {
         mistakes: ['The chocolate looks burnt, grainy, dry or separated (oily), which happens when it is heated too long without stirring (temperature error).',
           'Many unmelted chocolate chunks remain but the person stops and moves on (timing error).'],
         hazards: ['microwave_metal'] } },
-    { id: 'c4', dish: 'base', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
+    { id: 'c4', dish: 'mix', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
       en: 'Pour the ganache over the ground biscuits in the large bowl.',
       camera: { done: 'Dark chocolate ganache has been poured over the biscuit crumbs in the large bowl.' } },
-    { id: 'c5', dish: 'balls', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
+    { id: 'c5', dish: 'mix', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
       en: 'In a cup, stir half a cup of hot water with one heaped tablespoon of cocoa (chocolate drink) powder.',
       camera: { done: 'A glass or cup holds brown cocoa liquid that has been stirred.',
         mistakes: ['A full cup or more of water is used instead of half a cup, which will make the mixture too wet (measurement error).'] } },
-    { id: 'c6', dish: 'balls', active: true, minutes: 1, deps: ['c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
+    { id: 'c6', dish: 'mix', active: true, minutes: 1, deps: ['c5'], title: 'שופכים את מי השוקו', sub: 'על המסה, ומערבבים קלות', art: 'pour',
       en: 'Pour the cocoa water over the mixture and stir lightly.',
       camera: { done: 'The cocoa liquid has been poured onto the biscuit and ganache mixture and lightly mixed in.' } },
-    { id: 'c7', dish: 'balls', active: true, minutes: 3, deps: ['c6'], title: 'מוסיפים ¾ מהקוקוס', sub: 'בערך 75 גרם, ומשאירים רבע בצד לציפוי. מערבבים עד עיסה אחידה', art: 'mix',
+    { id: 'c7', dish: 'mix', active: true, minutes: 3, deps: ['c6'], title: 'מוסיפים ¾ מהקוקוס', sub: 'בערך 75 גרם, ומשאירים רבע בצד לציפוי. מערבבים עד עיסה אחידה', art: 'mix',
       en: 'Add three quarters of the coconut package (about 75 g, keep a quarter aside for topping) and mix thoroughly into a uniform mass.',
       camera: { done: 'The mixture is a uniform brown mass with the coconut mixed in, and some coconut is left aside in its package or a small bowl.',
         mistakes: ['The whole coconut package is emptied into the mixture and nothing is kept aside for the topping (measurement error: only three quarters should go in).',
@@ -578,7 +585,7 @@ const CHOC2 = {
   one: true,
   name: 'כדורי שוקולד מהירים', name_en: 'Quick chocolate balls (broken biscuits, melted chocolate with oil, cocoa-sugar paste, coated in coconut or sprinkles)',
   chips: ['התערובת יבשה מדי', 'כמה מים להוסיף?', 'במה לצפות?'], end: 'שומרים בקופסה סגורה במקרר או במקפיא. אפשר גם לאכול קפוא',
-  dishes: [{ id: 'base', name: 'ביסקוויטים', icon: 'cookie' }, { id: 'choc', name: 'שוקולד', icon: 'choc' }, { id: 'cocoa', name: 'נוזל קקאו', icon: 'cup' }, { id: 'balls', name: 'כדורים', icon: 'balls' }],
+  dishes: [{ id: 'base', name: 'שבירת הביסקוויטים', icon: 'cookie' }, { id: 'choc', name: 'המסת השוקולד', icon: 'choc' }, { id: 'cocoa', name: 'הכנת נוזל הקקאו', icon: 'cup' }, { id: 'mix', name: 'ערבוב התערובת', icon: 'mix' }, { id: 'balls', name: 'גלגול וקירור', icon: 'balls' }],
   steps: [
     { id: 'd1', dish: 'base', active: true, minutes: 3, deps: [], title: 'שוברים את הביסקוויטים', sub: '300 גרם בשקית זיפר סגורה, לחתיכות קטנות ולא לפירורים', art: 'cookie',
       en: 'Put 300 g biscuits in a closed zip bag (or two sandwich bags) and break them into small pieces, not into crumbs.',
@@ -603,10 +610,10 @@ const CHOC2 = {
       en: 'Fill the same cup up to half with water or milk, so all the liquid together is half a cup.',
       camera: { done: 'The cup is about half full of brown cocoa liquid.',
         mistakes: ['The cup is filled well above half (almost full), which will make the mixture too wet (measurement error).'] } },
-    { id: 'd7', dish: 'balls', active: true, minutes: 1, deps: ['d2', 'd3', 'd6'], title: 'שופכים הכול על הביסקוויטים', sub: 'את השוקולד המומס ואת חצי כוס הנוזלים', art: 'pour',
+    { id: 'd7', dish: 'mix', active: true, minutes: 1, deps: ['d2', 'd3', 'd6'], title: 'שופכים הכול על הביסקוויטים', sub: 'את השוקולד המומס ואת חצי כוס הנוזלים', art: 'pour',
       en: 'Pour the melted chocolate and the half cup of cocoa liquid into the bowl of biscuits.',
       camera: { done: 'Chocolate and cocoa liquid have been poured over the biscuit pieces in the large bowl.' } },
-    { id: 'd8', dish: 'balls', active: true, minutes: 3, deps: ['d7'], title: 'מערבבים עד שהכול מצופה', sub: 'עד שהשוקולד מכסה את כל הביסקוויטים', art: 'mix',
+    { id: 'd8', dish: 'mix', active: true, minutes: 3, deps: ['d7'], title: 'מערבבים עד שהכול מצופה', sub: 'עד שהשוקולד מכסה את כל הביסקוויטים', art: 'mix',
       en: 'Mix everything until the chocolate coats all the biscuits. If it is dry, add 2 tablespoons of water gradually; if it is runny, break more biscuits into it.',
       camera: { done: 'All the biscuit pieces are evenly coated in chocolate, no pale dry biscuit pieces left.',
         mistakes: ['The mixture is dry and crumbly with pale uncoated biscuits after mixing (fix: add 2 tablespoons of water gradually) (measurement error).',
@@ -1343,7 +1350,7 @@ function view() {
     const allDone = ids.every((s) => s in S.done);
     const run = Object.keys(S.running).find((s) => STEPS[s].dish === d.id);
     let st;
-    if (allDone) st = 'מוכן';
+    if (allDone) st = RECIPE.one ? 'בוצע' : 'מוכן';
     else if (run) st = `${STEPS[run].status} · עוד ${Math.max(1, Math.round((S.running[run].ends - t) / 60))} דק׳`;
     else if (cur && cur.dish === d.id) st = `עכשיו: ${cur.title}`;
     else { const n = upcoming.find((x) => STEPS[x].dish === d.id); st = n && S.started ? `הבא: ${STEPS[n].title}` : 'מחכה'; }
@@ -1362,22 +1369,25 @@ function render() {
   const alertOn = !!A, popOn = !!P && !alertOn;
   $('stage').className = `${S.mode} ${alertOn ? 'alert' : ''} ${popOn ? 'screen-pop' : ''}`;
 
-  const compact = V.dishes.length > 2, dTitle = RECIPE.one ? 'שלבי המתכון' : 'המנות';
+  const compact = false, many = V.dishes.length > 2, dTitle = RECIPE.one ? 'שלבי המתכון' : 'המנות';
   const dCls = (d) => { let cls = d.active ? 'active' : d.done ? 'done' : '', st = d.st; if (A && A.dish && A.dish[0] === d.id) { cls = `${A.dish[1]} keep`; st = A.dish[2]; } if (popOn && d.active) cls += ' keep'; return [cls, st]; };
   const focus = V.dishes.find((d) => A && A.dish && A.dish[0] === d.id) || V.dishes.find((d) => d.active) || V.dishes.find((d) => !d.done);
-  const dishes = `<section class="panel side${compact ? ' compact' : ''}" id="dishes">
+  const dishes = `<section class="panel side${many ? ' many' : ''}" id="dishes">
     <div class="head"><div class="title">${dTitle}</div><span class="pill ready">${S.finished ? 'הכול מוכן' : `${compact ? 'מוכן' : 'הכול מוכן'} ב־${esc(V.readyAt)}`}</span></div>
     ${compact ? `<ul class="dtabs">${V.dishes.map((d) => { const [cls, st] = dCls(d); const cur = /active|attn|danger/.test(cls); return `<li class="dtab ${cls}"><span class="mk">${d.done ? icon('check', '', 6) : '<b></b>'}</span><span>${esc(d.name)}${cur ? `<span class="st">${esc(st)}</span>` : ''}</span></li>`; }).join('')}</ul>` :
     `<div class="dlist">${V.dishes.map((d) => {
       const [cls, st] = dCls(d);
-      return `<div class="drow ${cls.replace('done', '')}">${icon(d.icon, 'ic')}<div class="nm"><b>${esc(d.name)}</b><span>${esc(st)}</span></div><div class="mini"><i style="width:${Math.round(d.p * 100)}%"></i></div></div>`;
+      return `<div class="drow ${cls}">${d.done ? icon('check', 'ic', 6) : icon(d.icon, 'ic')}<div class="nm"><b>${esc(d.name)}</b><span>${esc(st)}</span></div><div class="mini"><i style="width:${Math.round(d.p * 100)}%"></i></div></div>`;
     }).join('')}</div>`}
-    ${compact ? '' : `<div class="donebar">${RECIPE.one ? 'הושלמו' : 'מוכנות'}: ${V.dishes.some((d) => d.done) ? V.dishes.filter((d) => d.done).map((d) => `<span>${icon('check', '', 6)}${esc(d.name)}</span>`).join('') : '<span class="none">עוד אין</span>'}</div>`}
+    ${RECIPE.one ? '' : `<div class="donebar">${RECIPE.one ? 'הושלמו' : 'מוכנות'}: ${V.dishes.some((d) => d.done) ? V.dishes.filter((d) => d.done).map((d) => `<span>${icon('check', '', 6)}${esc(d.name)}</span>`).join('') : '<span class="none">עוד אין</span>'}</div>`}
   </section>`;
 
-  const timers = `<section class="panel side" id="timers">
+  /* the timers panel exists only while a timer runs, or while a finished timer is being announced */
+  const tAlert = A && (A.kind === 'timer_done' || A.kind === 'user_timer');
+  const tList = V.timers.length ? V.timers : tAlert ? [{ id: A.timerId || 'done', name: String(A.src || '').replace(/^טיימר /, '').replace(/ · 00:00$/, ''), ends: now(), total: 1, isNew: false, done: true }] : [];
+  const timers = !tList.length ? '' : `<section class="panel side" id="timers">
     <div class="head"><div class="title">טיימרים</div></div>
-    <div class="tlist">${V.timers.length ? V.timers.slice(0, 4).map((t) => {
+    <div class="tlist">${tList.length ? tList.slice(0, 4).map((t) => {
       const d = t.done || (A && A.timer && A.timer[0] === t.id);
       return `<div class="trow ${d ? 'attn keep' : ''} ${t.isNew ? 'new' : ''}" data-ends="${t.ends}" data-total="${t.total}"><span class="rg" style="color:var(--ring)">${ring(1)}</span><div><div class="t">--:--</div><div class="l">${esc(t.name)}${t.isNew ? '<span class="newtag">חדש</span>' : ''}</div></div></div>`;
     }).join('') : '<div class="tempty">אין טיימרים כרגע.<br>אמרו "טיימר 10 דקות"</div>'}</div>
