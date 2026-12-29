@@ -577,7 +577,7 @@ window.claude = { use: async (n) => n === 'sample' ? sample : null };
 {
 /* ================= recipe ================= */
 const SALAD = {
-  name: 'סלט ירקות ולחמניות', chips: ['רטטוי, הבצק תפח?', 'במה להחליף ביצה?'], end: 'בתיאבון', name_en: 'Israeli vegetable salad and bread rolls',
+  name: 'סלט ירקות ולחמניות', chips: ['רמי, הבצק תפח?', 'במה להחליף ביצה?'], end: 'בתיאבון', name_en: 'Israeli vegetable salad and bread rolls',
   dishes: [{ id: 'rolls', name: 'לחמניות', icon: 'rolls' }, { id: 'salad', name: 'סלט ירקות', icon: 'salad' }],
   steps: [
     { id: 'r1', dish: 'rolls', active: true, minutes: 3, deps: [], title: 'ממיסים שמרים', sub: 'כף שמרים וכף סוכר בכוס מים פושרים, ומערבבים', art: 'bowl',
@@ -646,7 +646,7 @@ const CHOC = {
     { id: 'c4', dish: 'mix', active: true, minutes: 1, deps: ['c1', 'c3'], title: 'שופכים את הגנאש על הביסקוויטים', sub: 'את כל הגנאש, על הביסקוויטים הגרוסים בקערה הגדולה', art: 'pour',
       en: 'Pour the ganache over the ground biscuits in the large bowl.',
       camera: { done: 'Dark chocolate ganache has been poured over the biscuit crumbs in the large bowl.' } },
-    { id: 'c5', dish: 'mix', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup',
+    { id: 'c5', dish: 'mix', active: true, minutes: 1, deps: ['c4'], title: 'מכינים מי שוקו', sub: 'חצי כוס מים חמים וכף גדושה אבקת שוקו, מערבבים בכוס', art: 'cup', prepAhead: 'כדאי כבר עכשיו להתחיל לחמם מים, כדי שיהיו מים חמים כשנכין את מי השוקו.',
       en: 'In a cup, stir half a cup of hot water with one heaped tablespoon of cocoa (chocolate drink) powder.',
       camera: { done: 'A glass or cup holds brown cocoa liquid that has been stirred.',
         mistakes: ['A full cup or more of water is used instead of half a cup, which will make the mixture too wet (measurement error).'] } },
@@ -690,7 +690,7 @@ const CHOC2 = {
     { id: 'd4', dish: 'cocoa', active: true, minutes: 1, deps: ['d3'], title: 'קקאו וסוכר בכוס', sub: '3 כפות קקאו ו־3 כפות סוכר בכוס של 250 מ"ל, ומערבבים', art: 'cup',
       en: 'In a 250 ml cup put 3 tablespoons of cocoa and 3 tablespoons of sugar and mix them together.',
       camera: { done: 'A cup holds a dry brown mixture of cocoa and sugar that has been stirred.' } },
-    { id: 'd5', dish: 'cocoa', active: true, minutes: 2, deps: ['d4'], title: 'מוסיפים מים רותחים, כף אחרי כף', sub: '2 עד 3 כפות, עד שמתקבלת משחה חלקה והסוכר נמס', art: 'cup',
+    { id: 'd5', dish: 'cocoa', active: true, minutes: 2, deps: ['d4'], title: 'מוסיפים מים רותחים, כף אחרי כף', sub: '2 עד 3 כפות, עד שמתקבלת משחה חלקה והסוכר נמס', art: 'cup', prepAhead: 'כבר עכשיו כדאי להדליק את הקומקום, כדי שיהיו מים רותחים כשנגיע לנוזל הקקאו.',
       en: 'Add boiling water one tablespoon at a time (2-3 tablespoons) and stir until a smooth paste forms and the sugar melts.',
       camera: { done: 'The cup holds a smooth, thick, dark cocoa paste.',
         mistakes: ['A lot of boiling water is poured at once instead of spoon by spoon, so it becomes a thin liquid instead of a paste (measurement error).'] } },
@@ -901,7 +901,10 @@ function plan(done, running, dur, current, curLeft) {
 }
 
 /* ================= Hebrew voice commands ================= */
-const WAKE = ['רטטוי', 'ראטטוי', 'רטטואי', 'רטטויי', 'רטטו', 'ratatouille'];
+const WAKE = ['רמי', 'ראמי', 'רמיי', 'remy', 'rami'];
+/* spoken input counts only when it addresses "רמי"; typed input never needs it */
+const WAKE_RE = new RegExp(`(^|\\s)(?:ו|ה)?(${WAKE.join('|')})($|\\s)`);
+const wakeIn = (t) => WAKE_RE.test(norm(String(t || '')));
 const NUMS = { 'דקה': 1, 'אחת': 1, 'אחד': 1, 'שתיים': 2, 'שתי': 2, 'שניים': 2, 'שני': 2, 'שלוש': 3, 'שלושה': 3, 'ארבע': 4, 'ארבעה': 4, 'חמש': 5, 'חמישה': 5, 'שש': 6, 'שישה': 6, 'שבע': 7, 'שבעה': 7, 'שמונה': 8, 'תשע': 9, 'תשעה': 9, 'עשר': 10, 'עשרה': 10, 'חמש עשרה': 15, 'רבע שעה': 15, 'עשרים': 20, 'חצי שעה': 30, 'שלושים': 30, 'ארבעים': 40, 'שעה': 60 };
 const W = {
   next: ['סיימתי', 'סיימנו', 'גמרתי', 'גמרנו', 'הבא', 'השלב הבא', 'מוכן', 'עשיתי', 'סיים'],
@@ -930,8 +933,8 @@ function minutesIn(t) {
 function parse(text) {
   const t = norm(text);
   if (!t) return { cmd: 'none' };
-  const woke = WAKE.some((w) => t.startsWith(w) || t.includes(' ' + w));
-  let body = t; WAKE.forEach((w) => (body = body.split(w).join(' '))); body = body.replace(/\s+/g, ' ').trim();
+  const woke = WAKE_RE.test(t);
+  let body = t; for (let g = 0; g < 3 && WAKE_RE.test(body); g++) body = body.replace(WAKE_RE, ' '); body = body.replace(/\s+/g, ' ').trim();
   if (body.includes('טיימר')) {
     const m = minutesIn(body);
     if (m) { const l = body.match(/(?:דקות|דקה|שעה)\s+(?:ל|של|בשביל\s+)?(\S.*)$/); return { cmd: 'timer', minutes: m, label: (l ? l[1].trim() : '').slice(0, 14) || 'טיימר' }; }
@@ -944,6 +947,10 @@ function parse(text) {
   const question = /^(מתי|איך|כמה|מה|למה|איפה) /.test(body);
   if (!neg && !question && DONE_COOKING.test(body)) return { cmd: 'finish' };
   if (!neg && !question && S && !S.started && words <= 9 && (has(body, W.start) || has(body, HOME_START))) return { cmd: 'start', recipe: CHOC_BALLS.test(body) ? 'choc2' : '' };
+  if (S && S.offer && words <= 6) {
+    if (!neg && has(body, ['כן', 'בטח', 'נמשיך', 'בוא נמשיך', 'בואי נמשיך', 'קדימה', 'תמשיך', 'תמשיכי', 'נעבור', 'בוא נעבור', 'נחזור', 'בוא נחזור', 'בואי נחזור', 'יאללה'])) return { cmd: 'accept' };
+    if (/^(לא|לא תודה|עוד לא|רגע|עדיין לא)( .*)?$/.test(body)) return { cmd: 'decline' };
+  }
   if (!neg && (words <= 4 || (words <= 9 && !/\?$/.test(text.trim())))) for (const k of ['added', 'skip', 'handled', 'start', 'next', 'repeat']) if (has(body, W[k])) return { cmd: k };
   if (woke && body) return { cmd: 'ask', question: body };
   return { cmd: 'none' };
@@ -999,7 +1006,7 @@ function trackAnswer() {
 let S;
 const fresh = () => ({ started: false, finished: false, done: {}, running: {}, userTimers: [], current: null, since: 0,
   alert: null, pop: null, toast: null, heard: null, mode: 'dark', pace: 1, seen: '', seenOk: null, suppress: {},
-  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId, vi: 0, doneBy: {}, doneVi: {}, reopened: {} });
+  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId, vi: 0, doneBy: {}, doneVi: {}, reopened: {}, offer: null, asked: {}, prepSaid: {} });
 let photo = null, photoAt = 0, riseRef = null;
 
 /* the reference photo the cook should match right now, inside the current step */
@@ -1037,11 +1044,22 @@ function start() {
   S = Object.assign(fresh(), keep);
   S.started = true; note('מתחילים לבשל'); advance(true);
 }
+/* prep-ahead: a later step that needs something slow (boiling water, a hot oven) is announced as early as possible, once */
+function prepAhead(sid) {
+  const seen = S.prepSaid || (S.prepSaid = {});
+  const ids = makePlan().seq.map((i) => i.id).filter((x) => x !== sid && !(x in S.done) && STEPS[x].prepAhead && !seen[x]);
+  ids.forEach((x) => (seen[x] = 1));
+  return ids.map((x) => STEPS[x].prepAhead).join(' ');
+}
+const prepPending = () => ORDER.filter((x) => !(x in S.done) && x !== S.current && STEPS[x].prepAhead).map((x) => ({ for_step: STEPS[x].title, do_now: STEPS[x].prepAhead, already_told: !!(S.prepSaid || {})[x] }));
 function beginStep(sid, announce = true) {
-  S.current = sid; S.since = now(); S.seen = ''; S.seenOk = null; S.coach = ''; S.vi = 0;
+  S.current = sid; S.since = now(); S.seen = ''; S.seenOk = null; S.coach = ''; S.vi = 0; S.offer = null;
   const s = STEPS[sid];
   qlog('Instruction', s.en); note(`שלב חדש: ${s.title}`);
-  if (announce) say(`${s.title}. ${subOf(sid)}`);
+  const pre = prepAhead(sid);
+  if (pre) { note('הכנה מראש: ' + pre); toast(pre, 20); }
+  if (announce) say(`${s.title}. ${subOf(sid)}${pre ? ' ' + pre : ''}`);
+  else if (pre) setTimeout(() => say(pre, 'attn'), 0);
 }
 function advance(announce = true) {
   startPassives();
@@ -1123,10 +1141,10 @@ function timerDoneAlert(passive, nxt) {
   const p = STEPS[passive], n = STEPS[nxt];
   let foot = 'אין מה לחכות, זה השלב הבא';
   if (S.current && S.current !== nxt) { const c = STEPS[S.current]; foot = `${DISHES[c.dish].name}: נחזור ל${c.title} כשתסיימו`; }
-  const doughTip = p.rise && riseRef ? 'רוצים לבדוק? צלמו את הבצק ושאלו "רטטוי, הבצק תפח?"' : 'הטיימר הסתיים';
+  const doughTip = p.rise && riseRef ? 'רוצים לבדוק? צלמו את הבצק ושאלו "רמי, הבצק תפח?"' : 'הטיימר הסתיים';
   S.alert = { kind: 'timer_done', level: 'attn', step: nxt, passive, badge: ['bell', 'הטיימר נגמר'], src: `טיימר ${p.timer} · 00:00`,
     h: n.title, sub: n.sub || '', cam: doughTip, art: n.art || 'timer', foot,
-    voices: ['אמרו "מתחילים"', 'אמרו "עוד 5 דקות"'], dish: [n.dish, 'attn', 'מוכן לשלב הבא'], timer: [passive, 'done'] };
+    voices: ['אמרו "רמי, מתחילים"', 'אמרו "רמי, עוד 5 דקות"'], dish: [n.dish, 'attn', 'מוכן לשלב הבא'], timer: [passive, 'done'] };
   say(`הטיימר של ה${p.timer} נגמר. ${n.title}.`, 'attn');
 }
 function acceptTimerDone() {
@@ -1143,8 +1161,8 @@ function userTimerDone(t) {
     timerDoneAlert(passive, t.resume); return;
   }
   S.alert = { kind: 'user_timer', level: 'attn', timerId: t.id, badge: ['bell', 'הטיימר נגמר'], src: `טיימר ${t.name}`,
-    h: `נגמר הטיימר: ${t.name}`, sub: 'בדקו מה שצריך ואמרו טיפלתי', cam: '', art: 'timer', foot: 'אפשר גם "עוד 5 דקות"',
-    voices: ['אמרו "טיפלתי"'], timer: [t.id, 'done'] };
+    h: `נגמר הטיימר: ${t.name}`, sub: 'בדקו מה שצריך ואמרו רמי, טיפלתי', cam: '', art: 'timer', foot: 'אפשר גם "עוד 5 דקות"',
+    voices: ['אמרו "רמי, טיפלתי"'], timer: [t.id, 'done'] };
   say(`נגמר הטיימר: ${t.name}.`, 'attn');
 }
 function addTimer(secs, name, resume = null) {
@@ -1155,6 +1173,7 @@ function addTimer(secs, name, resume = null) {
 
 /* ---------- voice commands ---------- */
 function onVoice(text, typed = false) {
+  if (!typed && !wakeIn(text)) { window.rtlog && window.rtlog('שמעתי', 'דיבור בלי "רמי", מתעלמת'); return; }
   const c = parse(text);
   if (c.cmd === 'none') {
     if (sample && norm(text).split(' ').length >= 2) {
@@ -1176,6 +1195,18 @@ function goHome() {
   riseRef = null; note('חזרה למסך הבית'); say('בתיאבון!', 'ok');
 }
 const CMD = {
+  accept() {
+    const o = S.offer; S.offer = null;
+    if (!o || o.from !== S.current) return CMD.next();
+    if (o.kind === 'next') { if (S.alert && S.alert.level === 'danger') return CMD.next(); S.alert = null; S.pop = null; return completeCurrent('cook'); }
+    if (o.kind === 'jump') {
+      for (let g = 0; g < 12 && S.current && S.current !== o.step && !(o.step in S.done); g++) completeCurrent('cook', true);
+      if (S.current !== o.step && !(o.step in S.done) && STEPS[o.step].deps.every((d) => d in S.done)) beginStep(o.step, false);
+      return say(`עברנו ל${STEPS[o.step].title}. ${subOf(o.step)}`, 'ok');
+    }
+    if (o.kind === 'back') return reopenStep(o.step, o.from);
+  },
+  decline() { S.offer = null; toast('בסדר, נשארים בשלב הזה'); say('בסדר, נשארים בשלב הזה.', 'ok'); },
   start({ recipe } = {}) {
     if (!S.started) {
       if (RECIPES[recipe] && recipe !== recipeId) {   /* the phrase names another recipe than the selected one */
@@ -1190,14 +1221,14 @@ const CMD = {
   },
   finish() {
     if (!S.started) return;
-    if (S.alert && S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו טיפלתי.', 'danger');
+    if (S.alert && S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו רמי, טיפלתי.', 'danger');
     goHome();
   },
   next() {
     if (!S.started) return CMD.repeat();   /* on the home screen only a start phrase begins cooking */
     if (S.alert) {
       if (S.alert.kind === 'timer_done') return acceptTimerDone();
-      if (S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו טיפלתי.', 'danger');
+      if (S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו רמי, טיפלתי.', 'danger');
       S.alert = null;
     }
     S.pop = null;
@@ -1221,7 +1252,7 @@ const CMD = {
   repeat() {
     if (S.alert) say(`${S.alert.h}. ${S.alert.sub}`, S.alert.level);
     else if (S.current) say(`${STEPS[S.current].title}. ${subOf(S.current)}`);
-    else if (!S.started) say(`כדי להתחיל, אמרו ${START_PHRASE}.`);
+    else if (!S.started) say(`כדי להתחיל, אמרו רמי, ${START_PHRASE}.`);
     else { const w = nextPassive(); if (w) say(`מחכים: ${STEPS[w[0]].title}, עוד ${mmss(w[1])}.`); }
   },
   snooze({ minutes }) {
@@ -1317,7 +1348,7 @@ async function onPhoto(blob, frames = null) {
     if (S.photoFor === 'dough' && riseStep) {
       if (!riseRef) {
         riseRef = blob; S.photoFor = 'step';
-        $('shotRes').innerHTML = '<b>שמרתי את תמונת הבצק.</b> כשהטיימר ייגמר, או כשתרצו, צלמו שוב ושאלו "רטטוי, הבצק תפח?".';
+        $('shotRes').innerHTML = '<b>שמרתי את תמונת הבצק.</b> כשהטיימר ייגמר, או כשתרצו, צלמו שוב ושאלו "רמי, הבצק תפח?".';
         note('נשמרה תמונת בצק לפני התפיחה'); toast('שמרתי תמונה של הבצק'); say('שמרתי תמונה של הבצק.', 'ok'); render(); return;
       }
       S.photoFor = 'step';
@@ -1326,7 +1357,7 @@ async function onPhoto(blob, frames = null) {
     }
     if (S.photoFor === 'dough' && !riseStep) S.photoFor = 'step';
     if (!S.current || !STEPS[S.current].camera) {
-      $('shotRes').textContent = S.current ? 'את השלב הזה המצלמה לא בודקת. אמרו "סיימתי" כשמוכן.' : 'אין שלב פעיל לבדוק כרגע.';
+      $('shotRes').textContent = S.current ? 'את השלב הזה המצלמה לא בודקת. אמרו "רמי, סיימתי" כשמוכן.' : 'אין שלב פעיל לבדוק כרגע.';
       return;
     }
     const sid = S.current;
@@ -1347,6 +1378,14 @@ async function onPhoto(blob, frames = null) {
 
 const streak = { done: 0, m: ['', 0], hz: {}, jump: ['', 0], back: 0 };
 let lastComment = { text: '', at: 0 };
+/* the camera never moves the recipe by itself: it asks once per step and waits for the cook */
+function offerStep(kind, sid, target, text) {
+  const asked = S.asked || (S.asked = {}), k = `${kind}:${sid}:${target || ''}`;
+  if (asked[k] || (S.alert && S.alert.level === 'danger')) return false;
+  asked[k] = 1; S.offer = { kind, from: sid, step: target || '' };
+  note('המצלמה שואלת: ' + text); toast(text.replace(/^.*\. (?=נראה)/, ''), 15); say(text, 'ok');
+  return true;
+}
 function applyCheck(sid, r, secs, live = false) {
   const conf = +r.confidence || 0, file = live && typeof fromFile === 'function' && fromFile();
   S.seen = String(r.seen_he || '').replace(/\.$/, '').slice(0, 80);
@@ -1369,25 +1408,21 @@ function applyCheck(sid, r, secs, live = false) {
   streak.back = back ? streak.back + 1 : 0;
   if (back && streak.back >= ((S.doneBy || {})[prev] === 'camera' && conf >= 0.7 && !(S.reopened || {})[prev] ? 1 : Math.max(need, 2))) {
     streak.back = 0; streak.done = 0; streak.jump = ['', 0];
-    reopenStep(prev, sid);
-    return render();
+    if (offerStep('back', sid, prev, `נראה שעוד לא סיימתם ${STEPS[prev].title}. רוצים לחזור לשלב הזה?`)) return render();
   }
   // 3. the cook already moved on to a later step: finish everything up to it, on the first sure frame
   const jump = doing && STEPS[doing] && !(doing in S.done) && doing !== sid && doing !== prev ? doing : '';
   streak.jump = jump && conf >= 0.5 ? [jump, streak.jump[0] === jump ? streak.jump[1] + 1 : 1] : ['', 0];
   if (streak.jump[1] >= (conf >= 0.65 ? 1 : need)) {
     streak.jump = ['', 0]; streak.done = 0;
-    for (let g = 0; g < 12 && S.current && S.current !== jump && !(jump in S.done); g++) completeCurrent('camera', true);
-    if (S.current !== jump && !(jump in S.done) && STEPS[jump].deps.every((d) => d in S.done)) beginStep(jump, false);
-    say(`${comment ? comment + '. ' : ''}ראיתי שעברתם ל${STEPS[jump].title}.`, 'ok');
-    return render();
+    if (offerStep('jump', sid, jump, `נראה שכבר עברתם ל${STEPS[jump].title}. רוצים שנעבור לשם?`)) return render();
   }
   // 4. step finished: move on by itself (one frame is enough when the camera is sure)
   streak.done = r.step_done && conf >= 0.45 ? streak.done + 1 : 0;
   if (streak.done >= (conf >= 0.7 ? 1 : need) && now() - S.since > (live && !file ? 5 : 0)) {
     streak.done = 0;
-    if (comment) { lastComment = { text: comment, at: Date.now() }; say(comment, 'ok'); }
-    completeCurrent('camera'); return;
+    if (comment) lastComment = { text: comment, at: Date.now() };
+    if (offerStep('next', sid, '', `${comment ? comment + '. ' : ''}נראה שסיימתם את השלב, רוצים שנמשיך לשלב הבא?`)) return render();
   }
   // 5. mistakes
   const mt = r.mistake_type || 'none';
@@ -1403,7 +1438,7 @@ function applyCheck(sid, r, secs, live = false) {
 function raiseHazard(sid, h) {
   const t = HAZARDS[h];
   S.alert = { kind: 'hazard', hazard: h, level: 'danger', step: sid, badge: ['warn', t.badge], src: 'המצלמה זיהתה',
-    h: t.h, sub: t.sub, cam: S.seen ? 'המצלמה רואה: ' + S.seen : '', art: t.art, foot: t.foot, voices: ['אמרו "טיפלתי"'], dish: [STEPS[sid].dish, 'danger', t.h] };
+    h: t.h, sub: t.sub, cam: S.seen ? 'המצלמה רואה: ' + S.seen : '', art: t.art, foot: t.foot, voices: ['אמרו "רמי, טיפלתי"'], dish: [STEPS[sid].dish, 'danger', t.h] };
   qlog('Feedback', 'Safety: ' + h.replace(/_/g, ' ')); note('התראת סכנה: ' + t.h); say(`${t.h}! ${t.sub}`, 'danger');
 }
 function raiseMistake(sid, mt, r) {
@@ -1411,7 +1446,7 @@ function raiseMistake(sid, mt, r) {
   if (mt === 'missing' && miss) {
     S.alert = { kind: 'missing', level: 'attn', step: sid, mtype: mt, badge: ['eye', 'נראה שדילגתם'], src: 'המצלמה לא ראתה את זה',
       h: miss.title, sub: miss.sub, cam: miss.seen, art: 'salt', foot: 'אם כבר הוספתם ופשוט לא ראיתי, הכול בסדר',
-      voices: [`אמרו "${miss.voice}"`], dish: [st.dish, 'attn', miss.short] };
+      voices: [`אמרו "רמי, ${miss.voice}"`], dish: [st.dish, 'attn', miss.short] };
     qlog('Feedback', 'You did not add the salt.');
   } else {
     const title = String(r.mistake_title_he || 'משהו לא נראה כמו במתכון').replace(/\.$/, '').slice(0, 60);
@@ -1419,7 +1454,7 @@ function raiseMistake(sid, mt, r) {
     const seen = String(r.mistake_seen_he || S.seen || '').replace(/\.$/, '').slice(0, 90);
     S.alert = { kind: 'mistake', level: 'attn', step: sid, mtype: mt, badge: ['eye', 'שימו לב'], src: 'המצלמה שמה לב',
       h: title, sub: fix, cam: seen ? 'המצלמה רואה: ' + seen : '', art: st.art || 'eye', foot: 'אם זה בסדר מבחינתכם, פשוט ממשיכים',
-      voices: ['אמרו "טיפלתי"'], dish: [st.dish, 'attn', title] };
+      voices: ['אמרו "רמי, טיפלתי"'], dish: [st.dish, 'attn', title] };
     qlog('Feedback', `${mt} error: ${r.step_done_reason || title}`);
   }
   note('משוב: ' + S.alert.h); say(`${S.alert.h}. ${S.alert.sub}`, 'attn');
@@ -1438,7 +1473,7 @@ async function doughVerdict(sid, blob, ask) {
   if (f >= rc.target * 0.9) {
     if (S.alert && S.alert.kind === 'timer_done') { S.alert.cam = `המצלמה רואה: הבצק תפח פי ${f}, בדיוק כמו שצריך`; S.pop = null; }
     else {
-      S.pop = { kind: 'dough', ask, h: 'כן, הבצק מוכן', p: `הוא תפח פי ${f}. אפשר לעבור לשלב הבא.`, pill: 'אמרו "מתחילים"', meter: [f, rc.target], until: now() + 25 };
+      S.pop = { kind: 'dough', ask, h: 'כן, הבצק מוכן', p: `הוא תפח פי ${f}. אפשר לעבור לשלב הבא.`, pill: 'אמרו "רמי, מתחילים"', meter: [f, rc.target], until: now() + 25 };
       if (sid in S.running) S.running[sid].ends = now();
     }
     if (S.pop) sayAnswer(`כן. הבצק תפח פי ${f}.`, 'info'); else say(`כן. הבצק תפח פי ${f}.`, 'info');
@@ -1478,7 +1513,7 @@ async function understand(text, typed) {
     'Actions: "next" = they finished the current step or want to move on; "finish" = they finished cooking altogether ("סיימתי לבשל"), back to the home screen; "start" = start cooking or start the step the alert shows; "handled" = they dealt with the alert / added the missing thing; ' +
     '"snooze" = they want more minutes on the waiting timer; "timer" = set a new timer; "repeat" = what do I do now / say it again; "answer" = a question or anything else that needs a reply; ' +
     '"ignore" = talk not meant for the assistant (chatting with someone else). If they ask what to do now, use "answer" and tell them exactly what to do next, based on the step and the photo. ' +
-    'If the photo clearly shows the current step is finished, say so and use "next".\n' +
+    'Use "next" only when the cook explicitly asks to move on; if the photo seems to show the step is finished, use "answer" and ask whether to move on.\n' +
     'Reply with only one JSON object: {"action": "next|finish|start|handled|snooze|timer|repeat|answer|ignore", "minutes": number or 0, "label": "Hebrew, max 2 words or empty", ' +
     '"title": "answer, max 5 Hebrew words", "detail": "one Hebrew sentence, max 16 words", "big": "a big quantity like \'כפית אחת\' or empty", "speak": "one natural Hebrew sentence to say aloud, addressed in plural, or empty"}';
   let a;
@@ -1549,11 +1584,11 @@ function preloadLooks() {
 function camLine() {
   if (!S.current) return ['', '', ''];
   const cam = STEPS[S.current].camera;
-  if (!cam) return ['', 'את השלב הזה המצלמה לא בודקת', ' · אמרו סיימתי'];
+  if (!cam) return ['', 'את השלב הזה המצלמה לא בודקת', ' · אמרו רמי, סיימתי'];
   if (S.coach) return ['', S.coach, ''];
   if (S.seen) return ['המצלמה רואה: ', S.seen, S.seenOk ? ' · נראה טוב' : ''];
-  if (typeof camOn === 'function' && camOn()) return ['', 'המצלמה מסתכלת', ' · או אמרו סיימתי'];
-  return ['', 'הפעילו מצלמה', ' · או אמרו סיימתי'];
+  if (typeof camOn === 'function' && camOn()) return ['', 'המצלמה מסתכלת', ' · או אמרו רמי, סיימתי'];
+  return ['', 'הפעילו מצלמה', ' · או אמרו רמי, סיימתי'];
 }
 function view() {
   const t = now();
@@ -1566,10 +1601,10 @@ function view() {
   const upcoming = seq.map((i) => i.id).filter((s) => s !== S.current);
   const label = (s) => !cur || STEPS[s].dish === cur.dish ? STEPS[s].title : `${DISHES[STEPS[s].dish].name}: ${STEPS[s].title}`;
   let M;
-  if (!S.started) M = { pill: 'רטטוי', nowText: 'מוכנים?', title: 'מתחילים לבשל?', sub: `${RECIPE.name} · הכול מוכן ב־${readyAt}`, art: 'salad', cam: ['', '', ''], next: seq[0] ? label(seq[0].id) : '', voice: 'אמרו "מתחילים"', idx: 0, total: 0 };
+  if (!S.started) M = { pill: 'רטטוי', nowText: 'מוכנים?', title: 'מתחילים לבשל?', sub: `${RECIPE.name} · הכול מוכן ב־${readyAt}`, art: 'salad', cam: ['', '', ''], next: seq[0] ? label(seq[0].id) : '', voice: 'אמרו "רמי, מתחילים"', idx: 0, total: 0 };
   else if (S.finished) M = { pill: 'סיימנו', nowText: '', title: 'הכול מוכן!', sub: RECIPE.end, art: 'check', look: RECIPE.finalLook || null, cam: ['', '', ''], next: '', voice: '', idx: 0, total: 0 };
-  else if (cur) { const ds = RECIPE.one ? ORDER : dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: subOf(S.current), art: cur.art, look: stagePhoto(S.current), cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
-  else { const w = nextPassive(), ws = w && STEPS[w[0]]; M = { pill: 'הפסקה', nowText: 'עכשיו', title: 'אפשר לנוח רגע', sub: ws ? `${ws.title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות` : '', art: 'timer', look: RECIPE.finalLook && ORDER.every((s) => !STEPS[s].active || s in S.done) ? RECIPE.finalLook : null, cam: ['', '', ''], next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "מה עכשיו"', idx: 0, total: 0 }; }
+  else if (cur) { const ds = RECIPE.one ? ORDER : dishSteps(cur.dish); M = { pill: DISHES[cur.dish].name, nowText: 'עכשיו', title: cur.title, sub: subOf(S.current), art: cur.art, look: stagePhoto(S.current), cam: camLine(), next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "רמי, סיימתי"', idx: ds.indexOf(S.current) + 1, total: ds.length }; }
+  else { const w = nextPassive(), ws = w && STEPS[w[0]]; M = { pill: 'הפסקה', nowText: 'עכשיו', title: 'אפשר לנוח רגע', sub: ws ? `${ws.title}, נמשיך בעוד ${Math.max(1, Math.round(w[1] / 60))} דקות` : '', art: 'timer', look: RECIPE.finalLook && ORDER.every((s) => !STEPS[s].active || s in S.done) ? RECIPE.finalLook : null, cam: ['', '', ''], next: upcoming[0] ? label(upcoming[0]) : '', voice: 'אמרו "רמי, מה עכשיו"', idx: 0, total: 0 }; }
   const dishes = RECIPE.dishes.map((d) => {
     const ids = dishSteps(d.id), tot = ids.reduce((a, s) => a + STEPS[s].minutes, 0);
     let got = ids.filter((s) => s in S.done).reduce((a, s) => a + STEPS[s].minutes, 0);
@@ -1637,7 +1672,7 @@ const HOME = {
 const CHEER_SECS = 4.5;
 const cheerOn = () => !!S.cheer && now() - S.cheer.at < CHEER_SECS;
 function homeView() {
-  const said = S.toast ? icon('check', '', 6) + esc(S.toast.text) : icon('mic', '', 4) + (S.heard ? `שמעתי: "${esc(S.heard.text)}"` : `אמרו "${START_PHRASE}"`);
+  const said = S.toast ? icon('check', '', 6) + esc(S.toast.text) : icon('mic', '', 4) + (S.heard ? `שמעתי: "${esc(S.heard.text)}"` : `אמרו "רמי, ${START_PHRASE}"`);
   const paper = (i) => `<svg class="paper" viewBox="0 0 310 310" aria-hidden="true"><defs>
     <linearGradient id="np${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="p1"/><stop offset=".19" class="p2"/><stop offset=".68" class="p2"/><stop offset=".88" class="p3"/><stop offset="1" class="p1"/></linearGradient>
     <linearGradient id="nc${i}" x1="1" y1="0" x2="0" y2="1"><stop offset="0" class="p4"/><stop offset=".3" class="p1"/><stop offset=".62" class="p3"/><stop offset="1" class="p2"/></linearGradient></defs>
@@ -1687,7 +1722,7 @@ function render() {
     <div class="tlist">${tList.length ? tList.slice(0, 4).map((t) => {
       const d = t.done || (A && A.timer && A.timer[0] === t.id);
       return `<div class="trow ${d ? 'attn keep' : ''} ${t.isNew ? 'new' : ''}" data-ends="${t.ends}" data-total="${t.total}"><span class="rg" style="color:var(--ring)">${ring(1)}</span><div><div class="t">--:--</div><div class="l">${esc(t.name)}${t.isNew ? '<span class="newtag">חדש</span>' : ''}</div></div></div>`;
-    }).join('') : '<div class="tempty">אין טיימרים כרגע.<br>אמרו "טיימר 10 דקות"</div>'}</div>
+    }).join('') : '<div class="tempty">אין טיימרים כרגע.<br>אמרו "רמי, טיימר 10 דקות"</div>'}</div>
   </section>`;
 
   /* attention alerts about the current step keep the stage photo; danger alerts keep their icon */
@@ -2025,11 +2060,11 @@ function camCaption() {
   const c = $('camCap'); if (!c) return;
   if (!camOn()) return;
   const src = fromFile() ? 'סרטון' : 'מצלמה';
-  if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "טיפלתי" כדי להמשיך' : ''}`;
+  if (S.alert && (S.alert.kind === 'hazard' || S.alert.kind === 'mistake' || S.alert.kind === 'missing')) c.innerHTML = `<b>${esc(S.alert.h)}</b> · ${esc(S.alert.sub)}${pausedForAlert ? ' · אמרו "רמי, טיפלתי" כדי להמשיך' : ''}`;
   else if (!window.RT_CFG.key) c.innerHTML = `${src} פועל · <b>הדביקו מפתח Gemini</b> כדי שהמערכת תבין מה היא רואה`;
   else if (window.RT_QUOTA().out) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה היומית החינמית של Gemini נגמרה, אז אני לא רואה עכשיו. היא מתאפסת ב־${window.RT_QUOTA().resetAt}. פקודות מוקלדות עובדות.`;
   else if (window.RT_WAIT() > 2 && !window.RT_CAN(2)) c.innerHTML = `${S.current ? `<b>${esc(STEPS[S.current].title)}</b> · ` : ''}המכסה החינמית של Gemini מאטה אותי. ממשיכה לבד בעוד ${window.RT_WAIT()} שניות`;
-  else if (!S.started) c.innerHTML = `${src} פועל · אמרו "${START_PHRASE}"`;
+  else if (!S.started) c.innerHTML = `${src} פועל · אמרו "רמי, ${START_PHRASE}"`;
   else if (S.current) c.innerHTML = `<b>${esc(STEPS[S.current].title)}</b>${S.coach ? ' · ' + esc(S.coach) : S.seen ? ' · ' + esc(S.seen) : ' · מסתכלת…'}`;
   else c.textContent = S.finished ? 'הכול מוכן' : 'מחכים לטיימר';
 }
@@ -2050,7 +2085,7 @@ setInterval(async () => {
   const riseStep = ORDER.find((x) => STEPS[x].rise && x in S.running);
   if (S.photoFor === 'dough' && riseStep) { lastCheck = Date.now(); const b = await grab(); return onPhoto(b); }
   if (file && !S.started) start();
-  if (file && S.current && !STEPS[S.current].camera) { completeCurrent('camera'); return; }
+  if (file && S.current && !STEPS[S.current].camera) { offerStep('next', S.current, '', 'את השלב הזה המצלמה לא בודקת. כשתסיימו, אמרו "רמי, סיימתי".'); return; }
   if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
   const gap = file ? 6000 : (motion > 0.012 ? 7000 : 30000);
   if (Date.now() - lastCheck < gap || !clip.length) return;
@@ -2126,7 +2161,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.
    One audio session: the microphone streams to Gemini, Gemini answers in its own voice, and the cook can cut in at any time.
    Gemini never changes the kitchen by itself: it asks the existing state manager through tools (CMD), and only the result
    that the state manager returns is reported back. While this runs, the browser recogniser and the browser voice are off. */
-const VOICE_PERSONA = 'את רטטוי, שפית מקצועית ומנוסה המלווה את המשתמשת בגובה העיניים. דברי בעברית ישראלית מדוברת, בקול חם, בוגר ומרגיע, בקצב טבעי ושיחתי ובהומור עדין. התאימי את הפירוט לניסיון ולצורך המשתמשת. אל תקריאי רשימות ארוכות, אל תחזרי על עצמך ואל תמלאי שתיקות. אין מילת הפעלה. הגיבי לפניות מתוך ההקשר; אם לא ברור שהדיבור מיועד לך, העדיפי שתיקה או בירור קצר כשנדרש. אפשרי קטיעה. אל תטעני שאת רואה דבר שלא התקבל ממודול הראייה. אל תמציאי מצב מתכון, כמויות או טיימרים. בקשי הבהרה כאשר חסר מידע מהותי. התראות סכנה קצרות וברורות קודמות לשיחה רגילה. אל תשני מצב מערכת ללא פעולה מאומתת של מנהל המצב. אם פעולה נכשלה, אל תטעני שהצליחה. שיחת חולין קצרה מותרת כל עוד אינה מפריעה לבישול.';
+const VOICE_PERSONA = 'את רטטוי, שפית מקצועית ומנוסה המלווה את המשתמשת בגובה העיניים. דברי בעברית ישראלית מדוברת, בקול חם, בוגר ומרגיע, בקצב טבעי ושיחתי ובהומור עדין. התאימי את הפירוט לניסיון ולצורך המשתמשת. אל תקריאי רשימות ארוכות, אל תחזרי על עצמך ואל תמלאי שתיקות. מילת ההפעלה היא "רמי": הגיבי רק כשהמשתמשת פונה אלייך במפורש ב"רמי" ואחריו הבקשה. כל דיבור אחר, שיחות רקע וחשיבה בקול: התעלמי לגמרי, בלי תשובה בקול, בלי כלים ובלי אישור. אפשרי קטיעה. אל תטעני שאת רואה דבר שלא התקבל ממודול הראייה. אל תמציאי מצב מתכון, כמויות או טיימרים. בקשי הבהרה כאשר חסר מידע מהותי. התראות סכנה קצרות וברורות קודמות לשיחה רגילה. אל תשני מצב מערכת ללא פעולה מאומתת של מנהל המצב. אם פעולה נכשלה, אל תטעני שהצליחה. שיחת חולין קצרה מותרת כל עוד אינה מפריעה לבישול.';
 const VOICE_RULES = [
   'כללי עבודה עם המערכת:',
   '- לפני כל תשובה על מצב הבישול, השלב הנוכחי, כמויות, טיימרים או מה שהמצלמה ראתה, קראי ל־get_cooking_state. אל תסתמכי על הזיכרון.',
@@ -2135,12 +2170,15 @@ const VOICE_RULES = [
   '- מה שהמצלמה ראתה מגיע רק מ־camera ב־get_cooking_state, עם גיל וביטחון. ביטחון נמוך או תצפית ישנה: אמרי "נראה לי" או שאלי, ואל תקבעי.',
   '- הודעות שמתחילות ב־[מערכת] הן מהמערכת ולא מהמשתמשת. סכנה: אמרי מיד, במשפט אחד קצר. תזכורת או תיקון: במשפט אחד. הערת מצלמה: רק אם זה לא קוטע אותה.',
   '- החלפת מצרך: הציעי תחליף מהידע שלך והסבירי בקצרה. זה לא משנה את המתכון במערכת, ואל תטעני שעדכנת אותו.',
-  '- דיבור שלא מופנה אלייך (שיחה עם מישהו אחר, חשיבה בקול): שתקי.',
+  '- מילת הפעלה: עני, וקראי לכלים, רק כשהמשתמשת פנתה ל"רמי" (גם "ראמי", "remy"). דיבור שלא מתחיל או לא כולל "רמי" אינו מיועד לך: אל תעני, אל תגיבי ואל תקראי לכלים. הודעות [מערכת] אינן צריכות מילת הפעלה.',
+  '- מעבר שלב רק באישור: גם אם המצלמה מראה שהשלב הסתיים, אל תקראי בעצמך ל־complete_current_step ואל תגידי שעברנו שלב. מותר רק לשאול אם להמשיך, ולחכות שהמשתמשת תאשר בפנייה לרמי. כשהיא מאשרת הצעה של המצלמה ("כן", "נמשיך"), קראי ל־accept_camera_suggestion.',
+  '- הכנה מראש: אם שלב עתידי צריך הכנה שלוקחת זמן (מים רותחים או חמים, תנור מחומם), הזכירי אותה כבר בשלבים המוקדמים, למשל להדליק קומקום כבר בשלב הראשון. רשימה ב־prep_ahead של get_cooking_state.',
+  '- קטיעה: אם המשתמשת פונה לרמי בזמן שאת מדברת, הפסיקי מיד, עני קודם על מה שאמרה, ואחר כך חזרי בקצרה להנחיה של השלב הנוכחי מהמקום שבו עצרת. אל תעברי שלב אלא אם ביקשה.',
 ].join('\n');
 
 const Voice = (() => {
   const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
-  let s = null, handle = '', want = false, muted = false, capture = null, retries = 0, useBehavior = true, textVia = 'clientContent';
+  let s = null, handle = '', want = false, muted = false, capture = null, retries = 0, useBehavior = true, useNoInterrupt = true, textVia = 'clientContent';
   const recent = new Map();
   const log = (t) => window.rtlog('שיחה חיה', t);
   const red = (v) => { const k = window.RT_CFG.key; return k ? String(v).split(k).join('[מפתח]') : String(v); };
@@ -2168,6 +2206,7 @@ const Voice = (() => {
   const toolDecls = () => [{ functionDeclarations: [
     decl('get_cooking_state', 'Current cooking state from the state manager: recipe, all steps with quantities and status, current step, timers, alert on screen, last camera observation with its age and confidence.', NOARG, false),
     decl('start_cooking', 'Leave the home screen and start cooking (the cook said "' + START_PHRASE + '", "מתחילים" or similar).', { type: 'OBJECT', properties: { chocolate_balls: { type: 'BOOLEAN', description: 'true if the cook named כדורי שוקולד' } } }),
+    decl('accept_camera_suggestion', 'The cook said yes to the question the system asked after the camera (move on to the next step, jump to the step they already started, or go back to an unfinished step). Use only after an explicit yes addressed to רמי.'),
     decl('finish_cooking', 'The cook said "סיימתי לבשל": all the cooking is over. Returns the projector to the home screen. Never use it for "סיימתי" alone.'),
     decl('complete_current_step', 'The cook finished the current step and wants to move on.'),
     decl('confirm_alert_handled', 'The cook dealt with the alert on screen (added the missing thing, fixed the mistake, moved away from the danger, or the timer finished and they checked).'),
@@ -2188,6 +2227,8 @@ const Voice = (() => {
         ...S.userTimers.map((u) => ({ name: u.name, kind: 'cook', seconds_left: Math.max(0, Math.round(u.ends - t)), finished: !!u.done })),
       ],
       alert_on_screen: S.alert ? { level: S.alert.level, title: S.alert.h, detail: S.alert.sub } : null,
+      camera_suggestion: S.offer ? { kind: S.offer.kind, step: S.offer.step ? STEPS[S.offer.step].title : '', note: 'waiting for the cook to say yes; do not act on it by yourself' } : null,
+      prep_ahead: prepPending(),
       camera: S.seenAt ? { observation: S.seen || '', seconds_ago: Math.round((Date.now() - S.seenAt) / 1000), confidence: S.seenConf ?? null, note: 'from the vision module, may be wrong' } : { observation: null, note: 'no camera observation yet' },
     };
   }
@@ -2204,6 +2245,10 @@ const Voice = (() => {
     if (name === 'start_cooking') {
       if (S.started && !S.alert && !S.pop) return { ok: false, reason: 'already cooking', current_step: S.current && STEPS[S.current].title };
       said = run(() => CMD.start({ recipe: a.chocolate_balls ? 'choc2' : '' })); ok = S.started && (!b.started || S.current !== b.cur || !S.alert);
+    } else if (name === 'accept_camera_suggestion') {
+      if (!S.offer) return { ok: false, reason: 'there is no open camera suggestion' };
+      said = run(() => CMD.accept()); ok = S.current !== b.cur || Object.keys(S.done).length > b.done || S.vi !== b.vi;
+      if (!ok) reason = said.join(' ') || 'nothing changed';
     } else if (name === 'finish_cooking') {
       if (!S.started) return { ok: false, reason: 'not cooking, already on the home screen' };
       said = run(() => CMD.finish()); ok = !S.started;
@@ -2265,19 +2310,25 @@ const Voice = (() => {
     const ab = s.ctx.createBuffer(1, sm.length, rate), ch = ab.getChannelData(0);
     for (let i = 0; i < sm.length; i++) ch[i] = sm[i] / 32768;
     const n = s.ctx.createBufferSource(); n.buffer = ab; n.connect(s.ctx.destination); s.nodes.add(n);
-    n.onended = () => { if (!s) return; s.nodes.delete(n); if (!s.nodes.size) state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. מדברים רגיל, בלי מילת הפעלה'); };
+    n.onended = () => { if (!s) return; s.nodes.delete(n); if (!s.nodes.size) state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. פונים אליי ב"רמי", למשל "רמי, סיימתי"'); };
     s.next = Math.max(s.next, s.ctx.currentTime + 0.03); n.start(s.next); s.next += ab.duration;
     state('מדברת. אפשר לקטוע אותי בכל רגע');
   }
 
   /* ---------- transcripts: shown on screen only, never stored ---------- */
-  function heardText(t) { if (!s || !t) return; s.inText += t; $('heard').innerHTML = `שמעתי: <b>"${esc(s.inText.trim())}"</b>`; }
+  function heardText(t) {
+    if (!s || !t) return; s.inText += t;
+    if (!wakeIn(s.inText)) return;   /* not addressed to רמי: not shown, not answered */
+    $('heard').innerHTML = `שמעתי: <b>"${esc(s.inText.trim())}"</b>`;
+    /* barge-in: the moment "רמי" is heard while Ratatouille talks, her voice stops; the rest of that old answer is dropped */
+    if (!s.barged && s.nodes.size) { s.barged = true; clearAudio(); if (!s.genDone) s.drop = true; log('נקטעתי ע״י "רמי"'); state('מקשיבה'); }
+  }
   function saidText(t) { if (!s || !t) return; s.outText += t; $('liveSaid').textContent = 'רטטוי: ' + s.outText.trim(); }
   function turnDone() {
     if (!s) return;
     const q = s.inText.trim();
-    if (q) { S.heard = { text: q.slice(0, 80), until: now() + 5 }; render(); }
-    s.inText = ''; s.outText = '';
+    if (q && wakeIn(q)) { S.heard = { text: q.slice(0, 80), until: now() + 5 }; render(); }
+    s.inText = ''; s.outText = ''; s.barged = false;
   }
 
   /* ---------- session ---------- */
@@ -2308,6 +2359,7 @@ const Voice = (() => {
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: handle ? { handle } : {},
       };
+      if (useNoInterrupt) setup.realtimeInputConfig = { activityHandling: 'NO_INTERRUPTION' };
       send({ setup });
     };
     me.ws.onmessage = async (e) => {
@@ -2315,7 +2367,7 @@ const Voice = (() => {
       if (s !== me) return;
       if ('setupComplete' in r) {
         clearTimeout(me.timeout); me.ready = true; retries = 0;
-        log(`מחובר · ${model}${useBehavior ? '' : ' · כלים בלי BLOCKING'}`); state('מקשיבה. מדברים רגיל, בלי מילת הפעלה'); micSync(); return;
+        log(`מחובר · ${model}${useBehavior ? '' : ' · כלים בלי BLOCKING'}`); state('מקשיבה. פונים אליי ב"רמי", למשל "רמי, סיימתי"'); micSync(); return;
       }
       if (r.error) log('שגיאה: ' + red(JSON.stringify(r.error)).slice(0, 220));
       if (r.sessionResumptionUpdate) { const u = r.sessionResumptionUpdate; if (u.resumable && u.newHandle) handle = u.newHandle; }
@@ -2326,7 +2378,9 @@ const Voice = (() => {
       if (c.interrupted) { clearAudio(); me.cuts++; log('נקטעתי · ' + me.cuts); state('מקשיבה'); }
       if (c.inputTranscription) heardText(c.inputTranscription.text);
       if (c.outputTranscription) saidText(c.outputTranscription.text);
-      if (!c.interrupted) for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && p.inlineData.mimeType?.startsWith('audio/')) play(p.inlineData);
+      if (c.modelTurn) me.genDone = false;
+      if (!c.interrupted && !me.drop) for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && p.inlineData.mimeType?.startsWith('audio/')) play(p.inlineData);
+      if (c.turnComplete || c.generationComplete) { me.genDone = true; if (me.drop) { me.drop = false; me.inText = ''; } }
       if (c.turnComplete) turnDone();
     };
     me.ws.onerror = () => log('שגיאת חיבור');
@@ -2334,6 +2388,7 @@ const Voice = (() => {
       if (s !== me || me.closing) return;
       const why = red(e.reason || '');
       log(`החיבור נסגר · ${e.code}${why ? ' · ' + why.slice(0, 200) : ''}`);
+      if (!me.ready && useNoInterrupt && /activity_?handling|activityHandling|realtime_?input_?config|NO_INTERRUPTION/i.test(why)) { useNoInterrupt = false; log('המודל לא מקבל NO_INTERRUPTION, ממשיכה עם קטיעה רגילה של Google'); return reconnect(true); }
       if (!me.ready && useBehavior && /behavior|BLOCKING/i.test(why)) { useBehavior = false; log('המודל לא מקבל behavior, מנסה בלי'); return reconnect(true); }
       if (me.ready && textVia === 'clientContent' && /client_?content|clientContent/i.test(why)) { textVia = 'realtimeInput'; return reconnect(); }
       if (/quota|RESOURCE_EXHAUSTED|exceeded/i.test(why)) { state('המכסה החינמית של השיחה החיה נגמרה. אפשר לנסות שוב בכפתור'); return stop(true); }
@@ -2380,7 +2435,7 @@ const Voice = (() => {
       open(false);
     },
     stop: () => stop(false),
-    mute(v = !muted) { if (!s) return; muted = v; state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. מדברים רגיל, בלי מילת הפעלה'); ui(); log(muted ? 'מיקרופון מושתק' : 'מיקרופון פעיל'); },
+    mute(v = !muted) { if (!s) return; muted = v; state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. פונים אליי ב"רמי", למשל "רמי, סיימתי"'); ui(); log(muted ? 'מיקרופון מושתק' : 'מיקרופון פעיל'); },
     cut() { clearAudio(); },
     /* events from the state manager: danger first, no repeats, the screen alert never waits for the voice */
     notify(text, level = 'info', force = false) {
