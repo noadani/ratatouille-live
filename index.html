@@ -909,7 +909,7 @@ const NUMS = { 'דקה': 1, 'אחת': 1, 'אחד': 1, 'שתיים': 2, 'שתי':
 const W = {
   next: ['סיימתי', 'סיימנו', 'גמרתי', 'גמרנו', 'הבא', 'השלב הבא', 'מוכן', 'עשיתי', 'סיים'],
   start: ['מתחילים', 'בוא נתחיל', 'בואו נתחיל', 'נתחיל', 'יאללה'],
-  handled: ['טיפלתי', 'טופל', 'הכל בסדר', 'הכול בסדר', 'בסדר', 'סגור', 'תסגור', 'הבנתי', 'אוקיי', 'תודה'],
+  handled: ['טיפלתי', 'טופל', 'הכל בסדר', 'הכול בסדר', 'סגור', 'תסגור'],
   added: ['הוספתי', 'כבר הוספתי', 'שמתי', 'כבר שמתי'],
   skip: ['בלי מלח', 'בלי זה', 'לא צריך', 'דלג', 'תדלג'],
   repeat: ['חזור', 'תחזור', 'שוב', 'מה עכשיו', 'מה עושים', 'מה עושים עכשיו', 'לא שמעתי', 'עוד פעם'],
@@ -947,7 +947,7 @@ function parse(text) {
   const question = /^(מתי|איך|כמה|מה|למה|איפה) /.test(body);
   if (!neg && !question && DONE_COOKING.test(body)) return { cmd: 'finish' };
   if (!neg && !question && S && !S.started && words <= 9 && (has(body, W.start) || has(body, HOME_START))) return { cmd: 'start', recipe: CHOC_BALLS.test(body) ? 'choc2' : '' };
-  if (S && S.offer && words <= 6) {
+  if (S && offerLive() && words <= 6) {
     if (!neg && has(body, ['כן', 'בטח', 'נמשיך', 'בוא נמשיך', 'בואי נמשיך', 'קדימה', 'תמשיך', 'תמשיכי', 'נעבור', 'בוא נעבור', 'נחזור', 'בוא נחזור', 'בואי נחזור', 'יאללה'])) return { cmd: 'accept' };
     if (/^(לא|לא תודה|עוד לא|רגע|עדיין לא)( .*)?$/.test(body)) return { cmd: 'decline' };
   }
@@ -978,7 +978,7 @@ const chime = (n) => { try { (CHIMES[n] || CHIMES.info)(); } catch (e) {} };
 let lastInfoAt = 0;
 /* speech goes only through the live conversation; without it the projector still chimes and shows everything */
 function say(text, ch = 'info', force = false) {
-  chime(ch);
+  if (ch !== 'ctx') chime(ch);
   const V = window.RT_VOICE; if (!V || !text) return;
   if (V.capturing) { V.capture(text); return; }
   if (V.on) V.notify(text, ch, force);
@@ -1006,13 +1006,19 @@ function trackAnswer() {
 let S;
 const fresh = () => ({ started: false, finished: false, done: {}, running: {}, userTimers: [], current: null, since: 0,
   alert: null, pop: null, toast: null, heard: null, mode: 'dark', pace: 1, seen: '', seenOk: null, suppress: {},
-  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId, vi: 0, doneBy: {}, doneVi: {}, reopened: {}, offer: null, asked: {}, prepSaid: {} });
+  photoFor: 'step', log: [], qlog: [], t0: now(), recipe: recipeId, vi: 0, doneBy: {}, doneVi: {}, reopened: {}, offer: null, asked: {}, prepSaid: {}, preNow: '' });
 let photo = null, photoAt = 0, riseRef = null;
 
 /* the reference photo the cook should match right now, inside the current step */
 const lookOf = (sid) => { const L = sid && STEPS[sid] && STEPS[sid].looks; return L ? L[Math.min(S.vi || 0, L.length - 1)] : null; };
 const subOf = (sid) => (lookOf(sid) || {}).say || STEPS[sid].sub || '';
 const stagePhoto = (sid) => (sid && STEPS[sid] && RECIPE.stageLooks && RECIPE.stageLooks[STEPS[sid].dish]) || null;
+const OFFER_SECS = 20;
+function offerLive() {
+  const o = S && S.offer;
+  if (o && (o.from !== S.current || Date.now() - o.at > OFFER_SECS * 1000)) S.offer = null;
+  return S && S.offer;
+}
 function setLook(i, quiet = false) {
   const L = S.current && STEPS[S.current].looks;
   if (!L || i < 0 || i >= L.length || i === (S.vi || 0)) return false;
@@ -1059,8 +1065,10 @@ function beginStep(sid, announce = true) {
   const pre = prepAhead(sid);
   if (pre) { note('הכנה מראש: ' + pre); toast(pre, 20); }
   if (announce) say(`${s.title}. ${subOf(sid)}${pre ? ' ' + pre : ''}`);
-  else if (pre) setTimeout(() => say(pre, 'attn'), 0);
+  else if (pre) S.preNow = (S.preNow ? S.preNow + ' ' : '') + pre;   /* the caller says it together with its own announcement */
+  resetStreak(); photo = null; photoAt = 0;   /* nothing seen in the previous step counts for this one */
 }
+const takePre = () => { const p = (S && S.preNow) || ''; if (S) S.preNow = ''; return p ? ' ' + p : ''; };
 function advance(announce = true) {
   startPassives();
   if (ORDER.every((s) => s in S.done)) {
@@ -1107,11 +1115,12 @@ function reopenStep(prev, from) {
   beginStep(prev, false); S.vi = vi;
   note(`המצלמה רואה שעוד לא סיימתם: ${p.title} (חזרה מ${STEPS[from].title})`);
   toast('חוזרים לשלב: ' + p.title);
-  say(`נראה שעוד לא סיימתם ${p.title}. חוזרים לשלב הזה. ${subOf(prev)}`, 'ok');
+  say(`נראה שעוד לא סיימתם ${p.title}. חוזרים לשלב הזה. ${subOf(prev)}${takePre()}`, 'ok');
 }
 function completeCurrent(source, quiet = false) {
   const sid = S.current; if (!sid) return;
   const s = STEPS[sid];
+  resetStreak();
   S.done[sid] = now(); S.seen = ''; (S.doneBy || (S.doneBy = {}))[sid] = source || 'cook'; (S.doneVi || (S.doneVi = {}))[sid] = S.vi || 0;
   qlog('Success', 'Good job!');
   note(`סיימתם: ${s.title}${source === 'camera' ? ' (המצלמה זיהתה)' : ''}`);
@@ -1123,7 +1132,7 @@ function completeCurrent(source, quiet = false) {
   if (n.length) {
     beginStep(n[0], false);
     const ns = STEPS[n[0]];
-    if (!quiet) say(`${source === 'camera' ? 'יפה. ' : ''}עכשיו: ${ns.title}. ${subOf(n[0])}`, 'ok');
+    if (!quiet) say(`יפה. עכשיו: ${ns.title}. ${subOf(n[0])}${takePre()}`, 'ok');
     render();
   } else advance(true);
 }
@@ -1152,7 +1161,7 @@ function acceptTimerDone() {
   if (a.step in S.done) return advance();
   if (S.current !== a.step) beginStep(a.step, false);
   const n = STEPS[a.step];
-  say(`עכשיו: ${n.title}. ${n.sub || ''}`, 'ok'); render();
+  say(`עכשיו: ${n.title}. ${n.sub || ''}${takePre()}`, 'ok'); render();
 }
 function userTimerDone(t) {
   if (t.resume) {
@@ -1196,13 +1205,17 @@ function goHome() {
 }
 const CMD = {
   accept() {
-    const o = S.offer; S.offer = null;
-    if (!o || o.from !== S.current) return CMD.next();
-    if (o.kind === 'next') { if (S.alert && S.alert.level === 'danger') return CMD.next(); S.alert = null; S.pop = null; return completeCurrent('cook'); }
+    const o = offerLive(); S.offer = null;
+    if (!o) { toast('אין כרגע הצעה לאשר'); return say('אין כרגע הצעה פתוחה. כשתסיימו, אמרו רמי, סיימתי.', 'ok'); }
+    if (o.kind === 'next') {
+      if (S.alert && S.alert.level === 'danger') return say('קודם טפלו בהתראה, ואז אמרו רמי, טיפלתי.', 'danger');
+      S.alert = null; S.pop = null;
+      return completeCurrent('cook');
+    }
     if (o.kind === 'jump') {
       for (let g = 0; g < 12 && S.current && S.current !== o.step && !(o.step in S.done); g++) completeCurrent('cook', true);
       if (S.current !== o.step && !(o.step in S.done) && STEPS[o.step].deps.every((d) => d in S.done)) beginStep(o.step, false);
-      return say(`עברנו ל${STEPS[o.step].title}. ${subOf(o.step)}`, 'ok');
+      return say(`עברנו ל${STEPS[o.step].title}. ${subOf(o.step)}${takePre()}`, 'ok');
     }
     if (o.kind === 'back') return reopenStep(o.step, o.from);
   },
@@ -1305,6 +1318,7 @@ async function checkStep(blob, frames = null, live = false) {
   const prev = prevStep(sid), pcam = prev && STEPS[prev].camera;
   const prompt = QUALCOMM_SYSTEM + `The person is cooking: ${RECIPE.name_en}.\n` +
     `Current recipe step (id ${sid}): "${st.en}"\nWhat the scene looks like when this step is done: ${cam.done || 'not specified'}\n` +
+    (st.looks && (S.vi || 0) < st.looks.length - 1 ? `This step has ${st.looks.length} parts and the cook is now on part ${(S.vi || 0) + 1}: "${st.looks[S.vi || 0].say}" (Hebrew). This is context only, so your words match the screen: step_done still means the WHOLE step is finished.\n` : '') +
     (cam.mistakes ? `Mistakes to watch for in this step:\n${cam.mistakes.map((m) => '- ' + m).join('\n')}\n` : '') +
     (cam.missing ? `Missing-ingredient check: report mistake_type "missing" only if this is clearly true: ${cam.missing.what}\n` : '') +
     (ahead.length ? `Next steps of the recipe: ${ahead.map((x) => `${x} = ${STEPS[x].en}`).join(' | ')}\n` : '') +
@@ -1314,7 +1328,7 @@ async function checkStep(blob, frames = null, live = false) {
     (frames ? `The ${frames.length} images are frames, in time order, ` + (live ? 'from the camera that watches the counter (about 1.5 seconds apart). ' : 'from a short video the cook recorded. ') + 'The last frame shows the latest state.'
       : 'The image is one photo of the kitchen counter taken by the cook.') +
     ' Answer: has the person completed the current recipe step, and is the person making a mistake? ' +
-    (live ? 'The step may still be in progress; say step_done true when the done state is visible or the person has clearly moved on from this step. '
+    (live ? 'The step may still be in progress; say step_done true only when the done state is clearly visible. If unsure, say false. '
       : 'If what you see matches the done state reasonably well, say step_done true. ') +
     'In doing_step put the id of the step the person is working on in the latest frames: the current step id, the id of one of the NEXT steps if they have clearly moved on to it, ' +
     (prev ? 'or the previous step id if they are clearly still working on it and it is not finished yet (and the current step has not started), ' : '') +
@@ -1378,12 +1392,13 @@ async function onPhoto(blob, frames = null) {
 
 const streak = { done: 0, m: ['', 0], hz: {}, jump: ['', 0], back: 0 };
 let lastComment = { text: '', at: 0 };
+function resetStreak() { streak.done = 0; streak.m = ['', 0]; streak.hz = {}; streak.jump = ['', 0]; streak.back = 0; }
 /* the camera never moves the recipe by itself: it asks once per step and waits for the cook */
 function offerStep(kind, sid, target, text) {
   const asked = S.asked || (S.asked = {}), k = `${kind}:${sid}:${target || ''}`;
   if (asked[k] || (S.alert && S.alert.level === 'danger')) return false;
-  asked[k] = 1; S.offer = { kind, from: sid, step: target || '' };
-  note('המצלמה שואלת: ' + text); toast(text.replace(/^.*\. (?=נראה)/, ''), 15); say(text, 'ok');
+  asked[k] = 1; S.offer = { kind, from: sid, step: target || '', at: Date.now(), announced: false };
+  note('המצלמה שואלת: ' + text); toast(text, 15); say(text, 'ok'); S.offer.announced = true;
   return true;
 }
 function applyCheck(sid, r, secs, live = false) {
@@ -1396,7 +1411,7 @@ function applyCheck(sid, r, secs, live = false) {
   const MT = { technique: 'טכניקה', preparation: 'הכנה', measurement: 'כמות', temperature: 'חום', timing: 'זמן', missing: 'חסר משהו' };
   $('shotRes').innerHTML = `<b>המצלמה רואה:</b> ${esc(S.seen)}${comment ? `<br><b>משוב:</b> ${esc(comment)}` : ''}<br>שלב הושלם: <b>${r.step_done ? 'כן' : 'עוד לא'}</b> · טעות: <b>${r.mistake ? esc(MT[r.mistake_type] || r.mistake_type) : 'אין'}</b>${hz.length ? ' · <b>סכנה</b>' : ''} · ביטחון ${Math.round(conf * 100)}% · ${secs.toFixed(1)} שנ׳`;
   note(`המצלמה: ${S.seen}${r.step_done ? ' · השלב הושלם' : ''}${r.mistake ? ' · ' + r.mistake_type : ''}`);
-  const need = live && !file ? 2 : 1;
+  const need = live ? 2 : 1, sure = 2;   /* a video file is watched like the live camera; step moves (back, jump, done) always need 2 frames in a row */
   // 1. safety first
   for (const h of Object.keys(streak.hz)) if (!hz.includes(h)) streak.hz[h] = 0;
   hz.forEach((h) => (streak.hz[h] = (streak.hz[h] || 0) + 1));
@@ -1404,25 +1419,25 @@ function applyCheck(sid, r, secs, live = false) {
   if (hzOn && conf >= 0.4) { streak.hz = {}; raiseHazard(sid, hzOn); return render(); }
   // 2. the cook is still on the previous step, which was marked done too early: go back to it
   const doing = String(r.doing_step || r.seen_step || '').trim(), prev = prevStep(sid);
-  const back = doing && doing === prev && conf >= 0.55 ? prev : '';
+  const back = doing && doing === prev && conf >= 0.6 ? prev : '';
   streak.back = back ? streak.back + 1 : 0;
-  if (back && streak.back >= ((S.doneBy || {})[prev] === 'camera' && conf >= 0.7 && !(S.reopened || {})[prev] ? 1 : Math.max(need, 2))) {
+  if (back && streak.back >= sure) {
     streak.back = 0; streak.done = 0; streak.jump = ['', 0];
     if (offerStep('back', sid, prev, `נראה שעוד לא סיימתם ${STEPS[prev].title}. רוצים לחזור לשלב הזה?`)) return render();
   }
   // 3. the cook already moved on to a later step: finish everything up to it, on the first sure frame
   const jump = doing && STEPS[doing] && !(doing in S.done) && doing !== sid && doing !== prev ? doing : '';
-  streak.jump = jump && conf >= 0.5 ? [jump, streak.jump[0] === jump ? streak.jump[1] + 1 : 1] : ['', 0];
-  if (streak.jump[1] >= (conf >= 0.65 ? 1 : need)) {
+  streak.jump = jump && conf >= 0.6 ? [jump, streak.jump[0] === jump ? streak.jump[1] + 1 : 1] : ['', 0];
+  if (streak.jump[1] >= sure) {
     streak.jump = ['', 0]; streak.done = 0;
     if (offerStep('jump', sid, jump, `נראה שכבר עברתם ל${STEPS[jump].title}. רוצים שנעבור לשם?`)) return render();
   }
   // 4. step finished: move on by itself (one frame is enough when the camera is sure)
-  streak.done = r.step_done && conf >= 0.45 ? streak.done + 1 : 0;
-  if (streak.done >= (conf >= 0.7 ? 1 : need) && now() - S.since > (live && !file ? 5 : 0)) {
+  streak.done = r.step_done && conf >= 0.6 ? streak.done + 1 : 0;
+  if (streak.done >= sure && now() - S.since > (live ? 8 : 0)) {
     streak.done = 0;
-    if (comment) lastComment = { text: comment, at: Date.now() };
-    if (offerStep('next', sid, '', `${comment ? comment + '. ' : ''}נראה שסיימתם את השלב, רוצים שנמשיך לשלב הבא?`)) return render();
+    if (comment) { lastComment = { text: comment, at: Date.now() }; say(comment, 'ctx'); }
+    if (offerStep('next', sid, '', 'נראה שסיימתם את השלב. רוצים שנמשיך לשלב הבא?')) return render();
   }
   // 5. mistakes
   const mt = r.mistake_type || 'none';
@@ -1431,7 +1446,7 @@ function applyCheck(sid, r, secs, live = false) {
   // 6. unasked feedback, positive or corrective, not too often and never the same twice
   if (comment && !S.alert && comment !== lastComment.text && Date.now() - lastComment.at > (live ? 9000 : 0)) {
     lastComment = { text: comment, at: Date.now() };
-    if (Date.now() - lastInfoAt > 25000) { lastInfoAt = Date.now(); say(comment, 'info'); }
+    if (Date.now() - lastInfoAt > 60000) { lastInfoAt = Date.now(); say(comment, 'ctx'); }
   }
   render();
 }
@@ -1500,7 +1515,7 @@ async function understand(text, typed) {
   $('heard').innerHTML = `${typed ? 'הקלדתם' : 'שמעתי'}: <b>"${esc(q)}"</b> · מבינה…`;
   note(`${typed ? 'הקלדתם' : 'שמעתי'}: "${q}"`);
   S.heard = { text: q, until: now() + 6 }; render();
-  const usePhoto = photo && canImages && now() - photoAt < 180;
+  const usePhoto = photo && canImages && now() - photoAt < 45;
   const state = [
     `Cooking started: ${S.started ? 'yes' : 'no'}`,
     S.current ? `Step the cook is doing now: ${STEPS[S.current].title} (${STEPS[S.current].en})` : 'No active step right now.',
@@ -1546,7 +1561,7 @@ async function answer(q) {
   }
   if (!sample) { S.pop = { kind: 'answer', ask, h: 'אין חיבור למנוע', p: 'הדביקו מפתח Gemini בחלון הבקרה.', pill: '', until: now() + 12 }; return render(); }
   S.pop = { kind: 'thinking', ask, h: 'רגע, בודקת…', p: '', pill: '', until: now() + 90 }; render();
-  const usePhoto = photo && canImages && now() - photoAt < 180;
+  const usePhoto = photo && canImages && now() - photoAt < 45;
   const prompt = 'You are Ratatouille, a friendly Hebrew-speaking kitchen assistant shown on a projector above the counter and heard through speakers. ' +
     'Answer the cook\'s spoken question in Hebrew, short enough to read from across the kitchen. Address the cook in plural (אתם).\n\n' +
     recipeContext() + '\n\n' + (usePhoto ? 'The attached image is a photo of the counter taken in the last few minutes.\n\n' : '') +
@@ -1806,6 +1821,7 @@ setInterval(() => {
   if (S.started) for (const [s, r] of Object.entries(S.running)) if (t >= r.ends && !r.ending) { r.ending = true; finishPassive(s); dirty = true; }
   if (S.cheer && !cheerOn()) { S.cheer = null; dirty = true; }
   if (trackAnswer()) dirty = true;
+  if (S.offer && !offerLive()) dirty = true;
   if ((S.pop && S.pop.until < t) || (S.toast && S.toast.until < t) || (S.heard && S.heard.until < t)) dirty = true;
   if (dirty) render(); else tickTimers();
 }, 500);
@@ -2084,8 +2100,9 @@ setInterval(async () => {
   if (busy || !sample || !window.RT_CFG.key || !window.RT_CAN(2)) return;
   const riseStep = ORDER.find((x) => STEPS[x].rise && x in S.running);
   if (S.photoFor === 'dough' && riseStep) { lastCheck = Date.now(); const b = await grab(); return onPhoto(b); }
-  if (file && !S.started) start();
-  if (file && S.current && !STEPS[S.current].camera) { offerStep('next', S.current, '', 'את השלב הזה המצלמה לא בודקת. כשתסיימו, אמרו "רמי, סיימתי".'); return; }
+  if (file && S.current && !STEPS[S.current].camera) {
+    return;   /* like the live camera: nothing happens here, the screen already says "אמרו רמי, סיימתי" */
+  }
   if (!S.started || !S.current || !STEPS[S.current].camera || (S.alert && S.alert.level === 'danger')) return;
   const gap = file ? 6000 : (motion > 0.012 ? 7000 : 30000);
   if (Date.now() - lastCheck < gap || !clip.length) return;
@@ -2172,7 +2189,9 @@ const VOICE_RULES = [
   '- החלפת מצרך: הציעי תחליף מהידע שלך והסבירי בקצרה. זה לא משנה את המתכון במערכת, ואל תטעני שעדכנת אותו.',
   '- מילת הפעלה: עני, וקראי לכלים, רק כשהמשתמשת פנתה ל"רמי" (גם "ראמי", "remy"). דיבור שלא מתחיל או לא כולל "רמי" אינו מיועד לך: אל תעני, אל תגיבי ואל תקראי לכלים. הודעות [מערכת] אינן צריכות מילת הפעלה.',
   '- מעבר שלב רק באישור: גם אם המצלמה מראה שהשלב הסתיים, אל תקראי בעצמך ל־complete_current_step ואל תגידי שעברנו שלב. מותר רק לשאול אם להמשיך, ולחכות שהמשתמשת תאשר בפנייה לרמי. כשהיא מאשרת הצעה של המצלמה ("כן", "נמשיך"), קראי ל־accept_camera_suggestion.',
-  '- הכנה מראש: אם שלב עתידי צריך הכנה שלוקחת זמן (מים רותחים או חמים, תנור מחומם), הזכירי אותה כבר בשלבים המוקדמים, למשל להדליק קומקום כבר בשלב הראשון. רשימה ב־prep_ahead של get_cooking_state.',
+  '- אחרי מעבר שלב: אמרי את מה שהכלי החזיר (הוא כבר כולל את השלב הבא ואת ההכנה מראש), בלי להוסיף.',
+  '- הודעות [מערכת · מידע מהמצלמה] הן רקע בלבד: אל תעני עליהן ואל תחזרי עליהן. השתמשי בהן רק אם המשתמשת שואלת.',
+  '- הצעה של המצלמה נאמרת פעם אחת על ידי המערכת (announced=true). אל תחזרי עליה בעצמך.',
   '- קטיעה: אם המשתמשת פונה לרמי בזמן שאת מדברת, הפסיקי מיד, עני קודם על מה שאמרה, ואחר כך חזרי בקצרה להנחיה של השלב הנוכחי מהמקום שבו עצרת. אל תעברי שלב אלא אם ביקשה.',
 ].join('\n');
 
@@ -2180,6 +2199,7 @@ const Voice = (() => {
   const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   let s = null, handle = '', want = false, muted = false, capture = null, retries = 0, useBehavior = true, useNoInterrupt = true, textVia = 'clientContent';
   const recent = new Map();
+  let lastWake = 0;
   const log = (t) => window.rtlog('שיחה חיה', t);
   const red = (v) => { const k = window.RT_CFG.key; return k ? String(v).split(k).join('[מפתח]') : String(v); };
   const state = (t) => { const el = $('liveState'); if (el) el.textContent = t; };
@@ -2227,7 +2247,7 @@ const Voice = (() => {
         ...S.userTimers.map((u) => ({ name: u.name, kind: 'cook', seconds_left: Math.max(0, Math.round(u.ends - t)), finished: !!u.done })),
       ],
       alert_on_screen: S.alert ? { level: S.alert.level, title: S.alert.h, detail: S.alert.sub } : null,
-      camera_suggestion: S.offer ? { kind: S.offer.kind, step: S.offer.step ? STEPS[S.offer.step].title : '', note: 'waiting for the cook to say yes; do not act on it by yourself' } : null,
+      camera_suggestion: offerLive() ? { announced: !!S.offer.announced, kind: S.offer.kind, step: S.offer.step ? STEPS[S.offer.step].title : '', note: S.offer.announced ? 'already said to the cook once; do not repeat it, just wait for a yes' : 'waiting for the cook to say yes; do not act on it by yourself' } : null,
       prep_ahead: prepPending(),
       camera: S.seenAt ? { observation: S.seen || '', seconds_ago: Math.round((Date.now() - S.seenAt) / 1000), confidence: S.seenConf ?? null, note: 'from the vision module, may be wrong' } : { observation: null, note: 'no camera observation yet' },
     };
@@ -2238,8 +2258,13 @@ const Voice = (() => {
     render(); return said;
   }
   const timersLeft = () => Object.values(S.running).reduce((a, r) => a + r.ends, 0) + S.userTimers.reduce((a, u) => a + u.ends, 0);
+  const MOVES = ['start_cooking', 'complete_current_step'];   /* only Gemini Live tool calls; typing and buttons never pass here */
   function doTool(name, a = {}) {
     if (name === 'get_cooking_state') return snapshot();
+    if (MOVES.includes(name) && !(s && wakeIn(s.inText)) && Date.now() - lastWake > 20000) {
+      log(`חסמתי ${name}: לא שמעתי "רמי" בתור הדיבור הזה או ב־20 השניות האחרונות`);
+      return { ok: false, reason: 'blocked: the cook did not address רמי. Do nothing and say nothing about it.' };
+    }
     const b = { cur: S.current, done: Object.keys(S.done).length, vi: S.vi, alert: S.alert && S.alert.h, n: S.userTimers.length, left: timersLeft(), started: S.started };
     let said = [], ok = false, reason = '';
     if (name === 'start_cooking') {
@@ -2302,14 +2327,24 @@ const Voice = (() => {
     for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-  function clearAudio() { if (!s) return; for (const n of s.nodes) { try { n.stop(); } catch (e) {} } s.nodes.clear(); s.next = 0; }
+  function clearAudio() { if (!s) return; for (const n of s.nodes) { try { n.stop(); } catch (e) {} } s.nodes.clear(); s.next = 0; duck(false); }
+  function outNode() {
+    if (!s.out || s.out.context !== s.ctx) { s.out = s.ctx.createGain(); s.out.connect(s.ctx.destination); }
+    return s.out;
+  }
+  /* the moment someone talks into the mic while she speaks, her voice drops to a quarter; it comes back if no "רמי" follows */
+  function duck(on) {
+    if (!s || !s.out || !!s.ducked === on) return;
+    s.ducked = on; const g = s.out.gain, t = s.ctx.currentTime;
+    g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0.25 : 1, t, on ? 0.02 : 0.15);
+  }
   function play(p) {
     const raw = atob(p.data), buf = new ArrayBuffer(raw.length), by = new Uint8Array(buf);
     for (let i = 0; i < raw.length; i++) by[i] = raw.charCodeAt(i);
     const rate = Number(/rate=(\d+)/.exec(p.mimeType || '')?.[1] || 24000), sm = new Int16Array(buf, 0, by.length >> 1);
     const ab = s.ctx.createBuffer(1, sm.length, rate), ch = ab.getChannelData(0);
     for (let i = 0; i < sm.length; i++) ch[i] = sm[i] / 32768;
-    const n = s.ctx.createBufferSource(); n.buffer = ab; n.connect(s.ctx.destination); s.nodes.add(n);
+    const n = s.ctx.createBufferSource(); n.buffer = ab; n.connect(outNode()); s.nodes.add(n);
     n.onended = () => { if (!s) return; s.nodes.delete(n); if (!s.nodes.size) state(muted ? 'מחובר, המיקרופון מושתק' : 'מקשיבה. פונים אליי ב"רמי", למשל "רמי, סיימתי"'); };
     s.next = Math.max(s.next, s.ctx.currentTime + 0.03); n.start(s.next); s.next += ab.duration;
     state('מדברת. אפשר לקטוע אותי בכל רגע');
@@ -2317,11 +2352,15 @@ const Voice = (() => {
 
   /* ---------- transcripts: shown on screen only, never stored ---------- */
   function heardText(t) {
-    if (!s || !t) return; s.inText += t;
+    if (!s || !t) return;
+    if (Date.now() - (s.inAt || 0) > 4000 && !s.drop) s.inText = '';
+    s.inAt = Date.now(); s.inText += t;
     if (!wakeIn(s.inText)) return;   /* not addressed to רמי: not shown, not answered */
+    lastWake = Date.now();
     $('heard').innerHTML = `שמעתי: <b>"${esc(s.inText.trim())}"</b>`;
     /* barge-in: the moment "רמי" is heard while Ratatouille talks, her voice stops; the rest of that old answer is dropped */
     if (!s.barged && s.nodes.size) { s.barged = true; clearAudio(); if (!s.genDone) s.drop = true; log('נקטעתי ע״י "רמי"'); state('מקשיבה'); }
+    else if (s.hold && s.hold.length && !s.drop) { const held = s.hold; s.hold = []; held.forEach((x) => play(x)); }   /* the answer was waiting for this "רמי" */
   }
   function saidText(t) { if (!s || !t) return; s.outText += t; $('liveSaid').textContent = 'רטטוי: ' + s.outText.trim(); }
   function turnDone() {
@@ -2337,7 +2376,7 @@ const Voice = (() => {
     if (!key) { state('צריך קודם להדביק מפתח Gemini ולחבר'); want = false; return ui(); }
     const model = ($('liveModel').value || 'gemini-4-live').trim().replace(/^models\//, '');
     try { sessionStorage.setItem('rt-live-model', model); } catch (e) {}
-    const me = s = { ws: null, ctx: s && resume ? s.ctx : null, stream: s && resume ? s.stream : null, nodes: new Set(), next: 0, ready: false, inText: '', outText: '', cuts: 0 };
+    const me = s = { ws: null, ctx: s && resume ? s.ctx : null, stream: s && resume ? s.stream : null, nodes: new Set(), next: 0, ready: false, inText: '', outText: '', cuts: 0, hold: [], loud: 0 };
     state(resume ? 'מתחברת מחדש…' : 'מתחברת…'); ui();
     try {
       if (!me.ctx) { me.ctx = new AudioContext(); await me.ctx.resume(); }
@@ -2379,9 +2418,14 @@ const Voice = (() => {
       if (c.inputTranscription) heardText(c.inputTranscription.text);
       if (c.outputTranscription) saidText(c.outputTranscription.text);
       if (c.modelTurn) me.genDone = false;
-      if (!c.interrupted && !me.drop) for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && p.inlineData.mimeType?.startsWith('audio/')) play(p.inlineData);
-      if (c.turnComplete || c.generationComplete) { me.genDone = true; if (me.drop) { me.drop = false; me.inText = ''; } }
-      if (c.turnComplete) turnDone();
+      /* a reply to speech that did not address רמי (and not to a system message) is not played */
+      const stray = !me.sysTurn && me.inText.trim() && !wakeIn(me.inText);
+      if (stray && c.modelTurn && !me.strayLogged) { me.strayLogged = true; log('Gemini ענתה לדיבור בלי "רמי", לא משמיעה'); }
+      /* held, not thrown away: if the transcript with "רמי" arrives a moment after the audio, the held answer is played then */
+      if (!c.interrupted && !me.drop) for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && p.inlineData.mimeType?.startsWith('audio/')) { if (stray) { if (me.hold.length < 400) me.hold.push(p.inlineData); } else play(p.inlineData); }
+      let oldTurn = false;
+      if (c.turnComplete || c.generationComplete) { me.genDone = true; if (me.drop) { me.drop = false; oldTurn = true; } }
+      if (c.turnComplete && !oldTurn) { me.sysTurn = false; me.strayLogged = false; me.hold = []; turnDone(); }   /* the end of a cut-off turn keeps the new request */
     };
     me.ws.onerror = () => log('שגיאת חיבור');
     me.ws.onclose = (e) => {
@@ -2401,6 +2445,14 @@ const Voice = (() => {
     me.src = src; me.proc = proc;
     proc.onaudioprocess = (ev) => {
       if (s !== me || !me.ready || muted || me.ws.readyState !== 1) return;
+      if (me.nodes.size) {
+        const d = ev.inputBuffer.getChannelData(0); let e2 = 0; for (let i = 0; i < d.length; i += 4) e2 += d[i] * d[i];
+        const loud = Math.sqrt(e2 / (d.length / 4)) > 0.06;
+        me.loud = loud ? me.loud + 1 : 0;
+        if (loud) me.loudAt = Date.now();
+        if (me.loud >= 3) duck(true);   /* about a quarter second of voice */
+        else if (me.ducked && Date.now() - (me.loudAt || 0) > 1500) duck(false);
+      } else if (me.ducked) duck(false);
       if (me.ws.bufferedAmount < 500000) send({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: pcm16(ev.inputBuffer.getChannelData(0), me.ctx.sampleRate) } } });
     };
   }
@@ -2440,13 +2492,18 @@ const Voice = (() => {
     /* events from the state manager: danger first, no repeats, the screen alert never waits for the voice */
     notify(text, level = 'info', force = false) {
       if (!s || !s.ready || !text) return false;
+      if (level === 'ctx') {   /* context only: she uses it the next time she talks, it does not make her talk now */
+        if (textVia !== 'clientContent') return true;
+        const t0 = Date.now(), l0 = recent.get('ctx:' + text); if (l0 && t0 - l0 < 60000) return true; recent.set('ctx:' + text, t0);
+        return send({ clientContent: { turns: [{ role: 'user', parts: [{ text: `[מערכת · מידע מהמצלמה, לא לענות עליו עכשיו] ${text}` }] }], turnComplete: false } });
+      }
       const t = Date.now(), last = recent.get(text);
       if (!force && last && t - last < 30000) return true;
-      if (!force && level === 'info' && s.nodes.size) return true;
       recent.set(text, t); for (const [k, v] of recent) if (t - v > 120000) recent.delete(k);
       if (level === 'danger') clearAudio();
-      const tag = level === 'danger' ? '[מערכת · סכנה] אמרי עכשיו במשפט אחד קצר:' : level === 'attn' ? '[מערכת · תזכורת או תיקון] אמרי במשפט אחד:' : level === 'ok' ? '[מערכת · עדכון] אמרי בקצרה ובטבעיות:' : '[מערכת · הערת מצלמה] אמרי בקצרה רק אם זה מתאים עכשיו:';
+      const tag = level === 'danger' ? '[מערכת · סכנה] אמרי עכשיו במשפט אחד קצר:' : level === 'attn' ? '[מערכת · תזכורת או תיקון] אמרי במשפט אחד:' : level === 'ok' ? '[מערכת · עדכון] אמרי בקצרה ובטבעיות:' : '[מערכת · הנחיה] אמרי בקצרה:';
       const msg = `${tag} ${text}`;
+      s.sysTurn = true;
       return textVia === 'clientContent'
         ? send({ clientContent: { turns: [{ role: 'user', parts: [{ text: msg }] }], turnComplete: true } })
         : send({ realtimeInput: { text: msg } });
